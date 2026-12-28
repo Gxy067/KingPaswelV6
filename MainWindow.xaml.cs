@@ -19,6 +19,9 @@ public partial class MainWindow : Window
     private readonly TweakEngine _engine;
     private readonly CleanupService _cleanup = new();
     private readonly SoundService _sound = new();
+    private readonly UpdateService _updater = new();
+    private UpdateCheckResult? _availableUpdate;
+    private bool _isUpdating;
     private readonly List<TweakPageModel> _pages;
     private readonly Dictionary<string, (Border pill, Border indicator, TextBlock label, System.Windows.Shapes.Path icon)> _navButtons = new();
 
@@ -50,9 +53,9 @@ public partial class MainWindow : Window
         _cleanupView.LogMessage += msg => _logView.Add(msg);
 
         bool isAdmin = TweakEngine.IsAdministrator();
-        TxtAdminStatus.Text = isAdmin ? "ADMIN  •  READY" : "USER  •  READY";
+        UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.0 initialized");
+        _logView.Add("KingPaswel v2.1 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -82,7 +85,11 @@ public partial class MainWindow : Window
         {
             await CaptureVerificationScreenshotsAsync(App.ScreenshotDir);
             Close();
+            return;
         }
+
+        // Quiet background check for new GitHub Release
+        _ = CheckForUpdatesAsync(silentIfUpToDate: true);
     }
 
     private async Task RunSelfTestAsync(string reportPath)
@@ -134,9 +141,13 @@ public partial class MainWindow : Window
             var pageBackup = allPageItems.Select(i => i.IsEnabled).ToList();
             var firstItem = page.Sections[0].Groups[0].Items[0];
             bool flipped = _tweakView.SimulateToggleFirstCard();
+            bool badgeShown = _tweakView.ApplyButtonText.Contains("(") && _tweakView.IsPendingBannerVisible;
             for (int i = 0; i < allPageItems.Count; i++) allPageItems[i].IsEnabled = pageBackup[i];
             _tweakView.RefreshVisuals();
+            bool badgeCleared = _tweakView.ApplyButtonText == "Apply selected" && !_tweakView.IsPendingBannerVisible;
             Check($"Toggle Switch [{page.Title}]", flipped, $"First={firstItem.Title}");
+            if (page.NavId == "cpu")
+                Check("Pending Counter & Banner [CPU]", badgeShown && badgeCleared, $"Shown={badgeShown}, Cleared={badgeCleared}");
 
             // Select All / Revert (non-exclusive pages)
             if (!page.Sections[0].Groups[0].IsProfileCardGroup)
@@ -190,10 +201,20 @@ public partial class MainWindow : Window
         _sound.PlayToggle(true);
         Check("SoundService [In-memory soft WAV]", true, "Click & Toggle tones synthesized");
 
-        // 9. Verify real hardware telemetry snapshot
+        // 9. Verify real hardware telemetry snapshot (incl. GPU PDH)
+        await Task.Delay(350);
         var snap = _telemetry.Sample();
-        Check("Telemetry [Live Hardware Read]", !string.IsNullOrWhiteSpace(snap.CpuName) && snap.RamTotalGb > 0,
-            $"CPU={snap.CpuName} | RAM={snap.RamTotalGb}GB | GPU={snap.GpuName}");
+        await Task.Delay(450);
+        snap = _telemetry.Sample();
+        Check("Telemetry [Live Hardware & GPU Read]", !string.IsNullOrWhiteSpace(snap.CpuName) && snap.RamTotalGb > 0,
+            $"CPU={snap.CpuName} | RAM={snap.RamTotalGb}GB | GPU={snap.GpuName} ({snap.GpuPercent}%, {snap.GpuUsedGb:0.00}GB)");
+
+        // 10. Verify AdminBadge state & UpdateService semver logic
+        bool isAdm = TweakEngine.IsAdministrator();
+        Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
+            $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
+        bool semverOk = UpdateService.IsNewerVersion("v2.2.0", "2.1.0") && !UpdateService.IsNewerVersion("v2.0.0", "2.1.0") && !UpdateService.IsNewerVersion("2.1.0", "2.1.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.2.0 > 2.1.0, v2.0.0 <= 2.1.0");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -456,6 +477,118 @@ public partial class MainWindow : Window
         t.Start();
     }
 
+    private void UpdateAdminBadgeUI(bool isAdmin)
+    {
+        TxtAdminStatus.Text = isAdmin ? "ADMIN  •  READY" : "USER  •  READY";
+        StatusDot.Fill = new SolidColorBrush(isAdmin ? Color.FromRgb(34, 197, 94) : Color.FromRgb(255, 159, 26));
+        TxtElevateHint.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
+        AdminBadge.ToolTip = isAdmin
+            ? "กำลังทำงานด้วยสิทธิ์ Administrator"
+            : "คลิกเพื่อเปิดใหม่แบบ Run as Administrator";
+    }
+
+    private void AdminBadge_Click(object sender, MouseButtonEventArgs e)
+    {
+        _sound.PlayClick();
+        if (TweakEngine.IsAdministrator())
+        {
+            _logView.Add("กำลังใช้งานด้วยสิทธิ์ Administrator แล้ว");
+            return;
+        }
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exe))
+            {
+                _logView.Add("ไม่พบ path ของไฟล์โปรแกรมสำหรับรีสตาร์ตเป็น Admin");
+                return;
+            }
+            Process.Start(new ProcessStartInfo(exe)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"ยกเลิกหรือเปิดแบบ Admin ไม่สำเร็จ: {ex.Message}");
+        }
+    }
+
+    private async Task CheckForUpdatesAsync(bool silentIfUpToDate)
+    {
+        if (_isUpdating) return;
+        BtnUpdate.IsEnabled = false;
+        if (!silentIfUpToDate) BtnUpdate.Content = "CHECKING...";
+        var result = await _updater.CheckLatestAsync();
+        BtnUpdate.IsEnabled = true;
+
+        if (result.UpdateAvailable)
+        {
+            _availableUpdate = result;
+            BtnUpdate.Content = $"UPDATE v{result.LatestVersion}";
+            BtnUpdate.Style = (Style)FindResource("PrimaryAmberButton");
+            BtnUpdate.ToolTip = $"{result.Message} — คลิกเพื่อดาวน์โหลด";
+            _logView.Add(result.Message);
+        }
+        else
+        {
+            _availableUpdate = null;
+            BtnUpdate.Content = "UP TO DATE";
+            if (!silentIfUpToDate)
+            {
+                _logView.Add(result.Message);
+                await Task.Delay(2500);
+            }
+            BtnUpdate.Content = "CHECK UPDATE";
+        }
+    }
+
+    private async void BtnUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        _sound.PlayClick();
+        if (_isUpdating) return;
+
+        if (_availableUpdate == null)
+        {
+            await CheckForUpdatesAsync(silentIfUpToDate: false);
+            return;
+        }
+
+        _isUpdating = true;
+        BtnUpdate.IsEnabled = false;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_availableUpdate.AssetUrl))
+            {
+                _logView.Add($"กำลังดาวน์โหลด {_availableUpdate.AssetName}...");
+                var prog = new Progress<int>(pct => BtnUpdate.Content = $"DL {pct}%");
+                string? path = await _updater.DownloadUpdateAsync(_availableUpdate, prog);
+                if (path != null)
+                {
+                    _logView.Add($"ดาวน์โหลดเสร็จสิ้น: {path}");
+                    UpdateService.LaunchInstallerOrOpenPage(path, _availableUpdate.ReleaseUrl);
+                    BtnUpdate.Content = "LAUNCHED";
+                    return;
+                }
+            }
+            UpdateService.LaunchInstallerOrOpenPage(null, _availableUpdate.ReleaseUrl);
+            _logView.Add($"เปิดหน้า Release: {_availableUpdate.ReleaseUrl}");
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"ดาวน์โหลดอัปเดตไม่สำเร็จ: {ex.Message}");
+            try { UpdateService.LaunchInstallerOrOpenPage(null, _availableUpdate.ReleaseUrl); } catch { }
+            BtnUpdate.Content = "OPEN RELEASES";
+        }
+        finally
+        {
+            _isUpdating = false;
+            BtnUpdate.IsEnabled = true;
+        }
+    }
+
     private void BtnMute_Click(object sender, RoutedEventArgs e)
     {
         _muted = !_muted;
@@ -492,6 +625,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _telemetry.DisposeGpu();
         if (_telemetry.IsTimerForced)
             _telemetry.SetTimerResolution(false);
         base.OnClosed(e);

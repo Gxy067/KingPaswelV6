@@ -107,8 +107,17 @@
                     <TextBlock Text="ใช้งานอยู่บนเครื่องนี้" FontSize="11" Foreground="#C4C9DA" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- Action Buttons -->
+                <!-- Action Buttons + Unsaved Warning Banner -->
                 <StackPanel Grid.Row="6">
+                    <Border x:Name="PendingBanner" Visibility="Collapsed"
+                            Background="#261A09" BorderBrush="#FF9F1A" BorderThickness="1"
+                            CornerRadius="9" Padding="10,6" Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="#FFC14D" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtPendingBanner" Text="มีการตั้งค่าที่ยังไม่บันทึก (0)"
+                                       FontSize="11" FontWeight="SemiBold" Foreground="#FFC866"/>
+                        </StackPanel>
+                    </Border>
                     <Button x:Name="BtnApply" Content="Apply selected" Style="{StaticResource PrimaryAmberButton}"
                             Height="40" Margin="0,0,0,8" Click="BtnApply_Click"/>
                     <Button x:Name="BtnRestore" Content="Restore defaults" Style="{StaticResource DarkGlassButton}"

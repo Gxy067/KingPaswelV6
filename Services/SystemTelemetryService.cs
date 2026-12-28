@@ -32,6 +32,7 @@ public class TelemetrySnapshot
     public string GpuName { get; set; } = "Unknown GPU";
     public double GpuUsedGb { get; set; }
     public double GpuTotalGb { get; set; }
+    public int? GpuTempC { get; set; }
 
     public int DiskPercent { get; set; }
     public string DiskName { get; set; } = "System Drive";
@@ -102,6 +103,7 @@ public class SystemTelemetryService
     private string _powerPlan = "Balanced";
     private DateTime _lastSlowRefresh = DateTime.MinValue;
     private bool _timerForced;
+    private readonly GpuTelemetryService _gpu = new();
 
     public string CurrentPowerPlanName => _powerPlan;
 
@@ -400,13 +402,15 @@ public class SystemTelemetryService
         snap.NetPercent = (int)Math.Clamp(Math.Round((snap.NetDownKbps + snap.NetUpKbps) / 1000.0), 0, 100);
         _prevBytesRx = rx; _prevBytesTx = tx; _prevSampleTime = now;
 
-        // GPU % (fallback to 0 safely when no perf counter query)
-        snap.GpuPercent = 0;
-        snap.GpuUsedGb = 0.0;
+        // Real-time GPU % / VRAM / Temp via native PDH (+ optional nvidia-smi)
+        _gpu.TriggerRefreshAsync();
+        var gm = _gpu.Latest;
+        snap.GpuPercent = gm.UtilizationPercent;
+        snap.GpuUsedGb = gm.DedicatedUsedGb;
+        snap.GpuTempC = gm.TemperatureC;
 
-        // Disk % visual activity (use real disk % capped cleanly)
-        // Overall utilization mirrors reference formula (average of CPU, RAM, GPU, Disk activity)
-        snap.TotalSystemPercent = (int)Math.Clamp(Math.Round((snap.CpuPercent * 0.45 + snap.RamPercent * 0.40 + snap.DiskPercent * 0.15) * 0.7), 0, 100);
+        // Overall utilization includes real GPU load
+        snap.TotalSystemPercent = (int)Math.Clamp(Math.Round((snap.CpuPercent * 0.42 + snap.RamPercent * 0.36 + snap.GpuPercent * 0.12 + snap.DiskPercent * 0.10) * 0.72), 0, 100);
 
         // Uptime
         var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
@@ -425,6 +429,8 @@ public class SystemTelemetryService
 
         return snap;
     }
+
+    public void DisposeGpu() => _gpu.Dispose();
 
     public static (string ramSpec, string gpuName) ReadRamSpeedHint()
     {

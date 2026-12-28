@@ -21,6 +21,8 @@ public partial class TweakPageView : UserControl
 
     public int RenderedCardCount => _cardRefs.Count;
     public int RenderedGroupCount => _groupRefs.Count;
+    public string ApplyButtonText => BtnApply.Content?.ToString() ?? "";
+    public bool IsPendingBannerVisible => PendingBanner.Visibility == Visibility.Visible;
     public void SetSearchQuery(string q) => TxtSearch.Text = q;
     public void SetActionButtonsEnabled(bool enabled)
     {
@@ -548,6 +550,23 @@ public partial class TweakPageView : UserControl
         if (_page == null) return;
         Gauge.Value = _page.TotalApplied;
         Gauge.Maximum = Math.Max(1, _page.TotalCount);
+
+        int pendingCount = _page.Sections
+            .SelectMany(s => s.Groups)
+            .SelectMany(g => g.Items)
+            .Count(i => i.HasPendingChange);
+
+        if (pendingCount > 0)
+        {
+            BtnApply.Content = $"Apply selected ({pendingCount})";
+            TxtPendingBanner.Text = $"มีการตั้งค่าที่ยังไม่บันทึก ({pendingCount})";
+            PendingBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            BtnApply.Content = "Apply selected";
+            PendingBanner.Visibility = Visibility.Collapsed;
+        }
 
         SummaryRows.Children.Clear();
         foreach (var sec in _page.Sections)

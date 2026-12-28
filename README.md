@@ -1,4 +1,4 @@
-# KingPaswel v2.0
+# KingPaswel v2.1
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -20,6 +20,10 @@
 - **Cleanup & Memory** — สแกนและล้างไฟล์ขยะ 7 หมวด (Temp, Crash dumps, Windows Logs, Thumbnail cache, Recycle Bin, Game/AMD Shader Cache, Browser Cache) + ปุ่มคืนแรม
 - **System Log** — บันทึกประวัติการทำงานทั้งหมดพร้อมเวลา
 - **Interactive UI** — แสงสปอตไลต์ตามเมาส์, เอฟเฟกต์ Hover Lift & Glow ทุกการ์ด และเสียงคลิกนุ่ม ๆ เปิด/ปิดได้จากปุ่มลำโพงมุมขวาบน
+- **Run as Administrator ในตัว** — กดที่ป้าย `USER • READY` / `ADMIN ↗` มุมซ้ายล่างเพื่อเปิดโปรแกรมใหม่ด้วยสิทธิ์ Admin ทันที
+- **Apply Counter & Warning Banner** — แสดงจำนวนรายการที่ยังไม่บันทึกทั้งบนปุ่ม `Apply selected (N)` และแถบเตือนสีทองอำพัน
+- **Real-Time GPU Telemetry** — อ่าน `% GPU` และ `VRAM` จริงผ่าน Windows PDH GPU Engine Counter (รองรับ AMD, Intel, NVIDIA และอุณหภูมิผ่าน `nvidia-smi` หากมี)
+- **In-App Auto Updater** — ปุ่ม `CHECK UPDATE` มุมขวาบน เชื่อมต่อ GitHub Releases (`Gxy067/KingPaswelV6`) เช็กและดาวน์โหลดเวอร์ชันใหม่ได้ในตัว
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

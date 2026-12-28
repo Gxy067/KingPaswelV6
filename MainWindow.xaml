@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctrl="clr-namespace:KingPaswel.Controls"
-        Title="KingPaswel v2.0"
+        Title="KingPaswel v2.1"
         Icon="pack://application:,,,/Assets/kingpaswel.ico"
         Width="1320" Height="820"
         MinWidth="1120" MinHeight="700"
@@ -56,6 +56,11 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                             Margin="0,2,8,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="BtnUpdate" Style="{StaticResource DarkGlassButton}"
+                            Padding="10,2.5" Margin="0,0,8,0" Height="22"
+                            FontSize="9.5" FontFamily="{StaticResource MonoFont}"
+                            Content="CHECK UPDATE" ToolTip="ตรวจสอบอัปเดตจาก GitHub Releases"
+                            Click="BtnUpdate_Click"/>
                     <Button x:Name="BtnMute" Style="{StaticResource ChromeIconButton}" Click="BtnMute_Click" ToolTip="Sound FX">
                         <Path x:Name="MuteIcon" Data="M11 5L6 9H2v6h4l5 4V5z M15.54 8.46a5 5 0 010 7.07"
                               Stroke="#9CA2B5" StrokeThickness="1.4" Width="13" Height="13" Stretch="Uniform"/>
@@ -104,7 +109,7 @@
                                     <TextBlock Text="PASWEL" FontSize="14.5" FontWeight="Bold" Foreground="#FF9F1A" FontFamily="{StaticResource DisplayFont}"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                    <TextBlock Text="v2.0" FontSize="10" Foreground="#888FA6" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock Text="v2.1" FontSize="10" Foreground="#888FA6" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -137,12 +142,23 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Footer Status -->
-                        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center">
-                            <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="#22C55E" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtAdminStatus" Text="USER  •  READY" FontSize="10.5"
-                                       Foreground="#9BA2B8" FontFamily="{StaticResource MonoFont}"/>
-                        </StackPanel>
+                        <!-- Footer Status / Clickable Run as Administrator Button -->
+                        <Border x:Name="AdminBadge" Grid.Row="3" CornerRadius="10" Padding="9,6"
+                                Background="#14161F" BorderBrush="#262938" BorderThickness="1"
+                                Cursor="Hand" ctrl:HoverFx.Mode="chip"
+                                MouseLeftButtonUp="AdminBadge_Click"
+                                ToolTip="คลิกเพื่อเปิดใหม่แบบ Run as Administrator">
+                            <Grid>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="#FF9F1A" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtAdminStatus" Text="USER  •  READY" FontSize="10" FontWeight="SemiBold"
+                                               Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtElevateHint" Text="ADMIN ↗" FontSize="9" FontWeight="Bold"
+                                           Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
                     </Grid>
                 </Border>
 

@@ -35,7 +35,9 @@ public partial class HomeView : UserControl
         BarRam.Value = s.RamPercent;
 
         TxtGpuPct.Text = $"{s.GpuPercent}%";
-        TxtGpuVram.Text = $"{s.GpuTotalGb:0.#} GB VRAM";
+        TxtGpuVram.Text = s.GpuTempC.HasValue
+            ? $"{s.GpuTotalGb:0.#} GB · {s.GpuTempC.Value}°C"
+            : $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
         TxtGpuName.Text = s.GpuName;
         BarGpu.Value = s.GpuPercent;
 
