@@ -70,7 +70,7 @@ public static class HoverFx
         var origColor = (b.BorderBrush as SolidColorBrush)?.Color ?? Color.FromRgb(38, 41, 56);
         var hoverBrush = new SolidColorBrush(origColor);
         b.BorderBrush = hoverBrush;
-        Color target = mode == "discord" ? Color.FromRgb(114, 137, 255) : Color.FromRgb(255, 168, 48);
+        Color target = mode == "discord" ? Color.FromRgb(114, 137, 255) : KingPaswel.Services.AppSettingsService.CurrentTheme.Main;
         hoverBrush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(target, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
     }
 
@@ -104,7 +104,7 @@ public static class HoverFx
 
     private static void ApplyGlow(Border b, double blur, double opacity, Color? color = null)
     {
-        var c = color ?? Color.FromRgb(255, 159, 26);
+        var c = color ?? KingPaswel.Services.AppSettingsService.CurrentTheme.Main;
         if (b.Effect is not DropShadowEffect fx)
         {
             fx = new DropShadowEffect { Color = c, BlurRadius = 0, ShadowDepth = 0, Opacity = 0 };
@@ -138,7 +138,7 @@ public static class HoverFx
             var b = new SolidColorBrush(cur);
             card.BorderBrush = b;
             b.BeginAnimation(SolidColorBrush.ColorProperty,
-                new ColorAnimation(Color.FromRgb(255, 174, 52), TimeSpan.FromMilliseconds(130)) { EasingFunction = ease });
+                new ColorAnimation(KingPaswel.Services.AppSettingsService.CurrentTheme.Main, TimeSpan.FromMilliseconds(130)) { EasingFunction = ease });
         };
         card.MouseLeave += (_, _) =>
         {

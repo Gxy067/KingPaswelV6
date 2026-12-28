@@ -106,6 +106,7 @@ public class TweakItem : ObservableObject
     public Func<bool, (bool ok, string msg)>? CustomApply { get; set; }
     public string? IconGeometry { get; set; }
     public bool RequireRestart { get; set; }
+    public bool IsRisky { get; set; }
     public string GroupName { get; set; } = "";
     public string SectionTitle { get; set; } = "";
 }

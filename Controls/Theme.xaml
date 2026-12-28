@@ -75,8 +75,8 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Glow" Property="Opacity" Value="1"/>
-                            <Setter TargetName="Track" Property="BorderBrush" Value="#FFC259"/>
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AmberGradient}"/>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AmberBrush}"/>
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AmberGradient}"/>
                             <Setter TargetName="Thumb" Property="Stroke" Value="#3D2600"/>
                             <Setter TargetName="Thumb" Property="Fill">
                                 <Setter.Value>
@@ -146,8 +146,8 @@
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource AmberGradient}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#FFC259"/>
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource AmberGradient}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AmberBrush}"/>
                             <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -158,7 +158,7 @@
 
     <!-- Primary Royal Amber CTA Button (glow bloom + gentle scale on hover) -->
     <Style x:Key="PrimaryAmberButton" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource AmberGradient}"/>
+        <Setter Property="Background" Value="{DynamicResource AmberGradient}"/>
         <Setter Property="Foreground" Value="#0A0A0C"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="FontWeight" Value="Bold"/>
@@ -366,7 +366,7 @@
     <Style x:Key="AmberProgress" TargetType="ProgressBar">
         <Setter Property="Height" Value="4"/>
         <Setter Property="Background" Value="#1C1E28"/>
-        <Setter Property="Foreground" Value="{StaticResource AmberGradient}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AmberGradient}"/>
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="100"/>
         <Setter Property="Template">

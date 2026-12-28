@@ -414,7 +414,8 @@ public partial class TweakPageView : UserControl
             Margin = new Thickness(11, 10, 8, 10),
             VerticalAlignment = VerticalAlignment.Center
         };
-        textStack.Children.Add(new TextBlock
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new TextBlock
         {
             Text = item.Title,
             FontSize = 12,
@@ -422,6 +423,49 @@ public partial class TweakPageView : UserControl
             Foreground = Brushes.White,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
+        if (item.RequireRestart)
+        {
+            titleRow.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(40, 56, 189, 248)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(145, 56, 189, 248)),
+                BorderThickness = new Thickness(0.7),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(4.5, 0.5, 4.5, 0.5),
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "RESTART",
+                    FontSize = 7.8,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(125, 211, 252)),
+                    FontFamily = (FontFamily)FindResource("MonoFont")
+                }
+            });
+        }
+        if (item.IsRisky)
+        {
+            titleRow.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(42, 239, 68, 68)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(155, 239, 68, 68)),
+                BorderThickness = new Thickness(0.7),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(4.5, 0.5, 4.5, 0.5),
+                Margin = new Thickness(5, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "RISKY",
+                    FontSize = 7.8,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(252, 165, 165)),
+                    FontFamily = (FontFamily)FindResource("MonoFont")
+                }
+            });
+        }
+        textStack.Children.Add(titleRow);
         textStack.Children.Add(new TextBlock
         {
             Text = item.Description,
@@ -446,9 +490,9 @@ public partial class TweakPageView : UserControl
 
         card.Child = root;
         HoverFx.AttachDynamicCard(card, () => item.IsAppliedOnMachine
-            ? Color.FromRgb(118, 80, 22)
+            ? AppSettingsService.CurrentTheme.BorderTint
             : item.HasPendingChange
-                ? Color.FromRgb(255, 159, 26)
+                ? AppSettingsService.CurrentTheme.Main
                 : Color.FromRgb(35, 38, 52));
         card.MouseEnter += (_, _) => ShowInspector(item);
         card.MouseLeftButtonDown += (_, _) => ShowInspector(item);
@@ -534,9 +578,9 @@ public partial class TweakPageView : UserControl
 
         card.Child = outer;
         HoverFx.AttachDynamicCard(card, () => item.IsAppliedOnMachine
-            ? Color.FromRgb(118, 80, 22)
+            ? AppSettingsService.CurrentTheme.BorderTint
             : item.HasPendingChange
-                ? Color.FromRgb(255, 159, 26)
+                ? AppSettingsService.CurrentTheme.Main
                 : Color.FromRgb(35, 38, 52), liftMore: true);
         card.MouseEnter += (_, _) => ShowInspector(item);
         UpdateCardVisual(item, card, bar);
@@ -562,16 +606,18 @@ public partial class TweakPageView : UserControl
 
     private void UpdateCardVisual(TweakItem item, Border card, Border bar)
     {
+        var th = AppSettingsService.CurrentTheme;
         if (item.IsAppliedOnMachine)
         {
-            card.BorderBrush = new SolidColorBrush(Color.FromRgb(118, 80, 22));
+            card.BorderBrush = new SolidColorBrush(th.BorderTint);
             card.Background = (Brush)FindResource("AmberCardGlow");
+            bar.Background = (Brush)FindResource("AmberGradient");
             bar.Visibility = Visibility.Visible;
         }
         else if (item.HasPendingChange)
         {
-            card.BorderBrush = new SolidColorBrush(Color.FromRgb(255, 159, 26));
-            card.Background = new SolidColorBrush(Color.FromRgb(26, 22, 16));
+            card.BorderBrush = new SolidColorBrush(th.Main);
+            card.Background = new SolidColorBrush(th.CardTint);
             bar.Visibility = Visibility.Collapsed;
         }
         else

@@ -1,0 +1,89 @@
+<UserControl x:Class="KingPaswel.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:KingPaswel.Controls"
+             Background="Transparent">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,10,18,16">
+            <!-- Header -->
+            <StackPanel Margin="0,0,0,18">
+                <TextBlock Text="PREFERENCES &amp; PRESETS" FontSize="10" FontWeight="Bold"
+                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock x:Name="TxtTitle" Text="Settings" FontSize="26" FontWeight="Bold"
+                           Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{StaticResource DisplayFont}"/>
+            </StackPanel>
+
+            <!-- 1. THEME ACCENT PICKER -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="TxtThemeHdr" Text="Theme Accent Color" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock x:Name="TxtThemeSub" Text="เลือกสีธีมหลักของโปรแกรม (เปลี่ยนทันทีทั้งหน้าจอ)"
+                               FontSize="12" Foreground="#989FB5" Margin="0,3,0,14"/>
+                    <UniformGrid Columns="4">
+                        <Button x:Name="BtnThemeAmber" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amber">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="16" Height="16" Fill="#FF9F1A" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <TextBlock Text="Amber Gold" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnThemeAmd" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amd">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="16" Height="16" Fill="#EF4444" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <TextBlock Text="AMD Red" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnThemeNvidia" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="nvidia">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="16" Height="16" Fill="#76B900" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <TextBlock Text="NVIDIA Green" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnThemeBlue" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="blue">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="16" Height="16" Fill="#38BDF8" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <TextBlock Text="Cyber Blue" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. LANGUAGE PICKER (TH / EN) -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtLangHdr" Text="Language / ภาษา" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                        <TextBlock x:Name="TxtLangSub" Text="สลับภาษาเมนูและปุ่มควบคุมระหว่างไทยและอังกฤษ"
+                                   FontSize="12" Foreground="#989FB5" Margin="0,3,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnLangTh" Content="ภาษาไทย (TH)" Style="{StaticResource PrimaryAmberButton}"
+                                Padding="16,9" Margin="0,0,8,0" Click="LangBtn_Click" Tag="th"/>
+                        <Button x:Name="BtnLangEn" Content="English (EN)" Style="{StaticResource DarkGlassButton}"
+                                Padding="16,9" Click="LangBtn_Click" Tag="en"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 3. EXPORT / IMPORT PRESET (.json) -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16">
+                <StackPanel>
+                    <TextBlock x:Name="TxtPresetHdr" Text="Export / Import Preset (.json)" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock x:Name="TxtPresetSub" Text="บันทึกชุดการตั้งค่าทั้งหมดของคุณเก็บไว้ หรือนำเข้าไฟล์ .json เพื่อแชร์กับเพื่อนได้ทันที"
+                               FontSize="12" Foreground="#989FB5" Margin="0,3,0,14"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BtnExport" Content="Export Preset (.json)" Style="{StaticResource PrimaryAmberButton}"
+                                Padding="18,10" Margin="0,0,10,0" Click="BtnExport_Click"/>
+                        <Button x:Name="BtnImport" Content="Import Preset (.json)" Style="{StaticResource DarkGlassButton}"
+                                Padding="18,10" Click="BtnImport_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TxtPresetStatus" Text="" FontSize="11.5" Foreground="{DynamicResource AmberBrush}"
+                               FontFamily="{StaticResource MonoFont}" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

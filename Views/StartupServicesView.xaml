@@ -1,0 +1,125 @@
+<UserControl x:Class="KingPaswel.Views.StartupServicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:KingPaswel.Controls"
+             Background="Transparent">
+    <Grid Margin="16,8,16,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header Card -->
+        <Border Grid.Row="0" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                CornerRadius="14" Padding="18,13" Margin="0,0,0,12">
+            <Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtEyebrow" Text="SYSTEM CONTROL // STARTUP &amp; SERVICES" FontSize="10" FontWeight="Bold"
+                               Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                    <TextBlock x:Name="TxtTitle" Text="Startup Apps &amp; Services" FontSize="24" FontWeight="Bold"
+                               Foreground="#FFFFFF" Margin="0,1,0,0" FontFamily="{StaticResource DisplayFont}"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Background="#151722" BorderBrush="#2C3042" BorderThickness="1" CornerRadius="10"
+                            Width="200" Height="34" Padding="11,0" Margin="0,0,10,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Path Grid.Column="0" Data="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35"
+                                  Stroke="{DynamicResource AmberBrush}" StrokeThickness="1.6" Width="13" Height="13"
+                                  Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="TxtSearch" Grid.Column="1" Background="Transparent" BorderThickness="0"
+                                     Foreground="#FFFFFF" CaretBrush="{DynamicResource AmberBrush}" FontSize="12"
+                                     VerticalContentAlignment="Center" TextChanged="TxtSearch_TextChanged"/>
+                        </Grid>
+                    </Border>
+                    <Button x:Name="BtnRefresh" Content="Refresh" Style="{StaticResource DarkGlassButton}"
+                            Height="34" Padding="14,0" Click="BtnRefresh_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Sub-Tab Pills: Startup Apps | Windows Services -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="2,0,0,12">
+            <Button x:Name="TabApps" Content="Startup Apps (0)" Style="{StaticResource PrimaryAmberButton}"
+                    Padding="16,7" FontSize="12" Margin="0,0,8,0" Click="TabApps_Click"/>
+            <Button x:Name="TabServices" Content="Background Services (0)" Style="{StaticResource DarkGlassButton}"
+                    Padding="16,7" FontSize="12" Click="TabServices_Click"/>
+            <TextBlock x:Name="TxtHint" Text="ปิดโปรแกรม/เซอร์วิสที่ไม่จำเป็นเพื่อเปิดเครื่องไวและลด RAM เบื้องหลัง"
+                       FontSize="11.5" Foreground="#888FA6" VerticalAlignment="Center" Margin="14,0,0,0"/>
+        </StackPanel>
+
+        <!-- List Area -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+            <StackPanel>
+                <!-- Startup Apps List -->
+                <ItemsControl x:Name="AppsList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                                    CornerRadius="12" Padding="15,11" Margin="0,0,0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding Command}" FontSize="10.5" Foreground="#8E96B0"
+                                                   TextTrimming="CharacterEllipsis" Margin="0,2,0,0" FontFamily="{StaticResource MonoFont}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
+                                            CornerRadius="7" Padding="9,3" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Scope}" FontSize="10.5" Foreground="#CBD5E1" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                    <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
+                                                  IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                  Tag="{Binding}" Click="AppToggle_Click" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Background Windows Services List -->
+                <ItemsControl x:Name="ServicesList" Visibility="Collapsed">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                                    CornerRadius="12" Padding="15,11" Margin="0,0,0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,14,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                            <TextBlock Text="{Binding ServiceName, StringFormat='  ({0})'}" FontSize="11" Foreground="#7A8096"
+                                                       VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="11" Foreground="#989FB5" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
+                                            CornerRadius="7" Padding="9,3" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StatusText}" FontSize="10.5" Foreground="{DynamicResource AmberBrush}"
+                                                   FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                    <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
+                                                  IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                  Tag="{Binding}" Click="ServiceToggle_Click" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

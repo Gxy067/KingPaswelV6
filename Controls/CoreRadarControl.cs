@@ -67,10 +67,11 @@ public class CoreRadarControl : FrameworkElement
         var center = new Point(cx, cy);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
-        // Ambient warm amber aura glow
+        var th = KingPaswel.Services.AppSettingsService.CurrentTheme;
+        // Ambient accent aura glow
         var aura = new RadialGradientBrush(
-            Color.FromArgb(46, 255, 159, 26),
-            Color.FromArgb(0, 255, 159, 26));
+            Color.FromArgb(46, th.Main.R, th.Main.G, th.Main.B),
+            Color.FromArgb(0, th.Main.R, th.Main.G, th.Main.B));
         dc.DrawEllipse(aura, null, center, outerR * 1.12, outerR * 1.12);
 
         // Outer dark carbon chassis disc
@@ -89,7 +90,7 @@ public class CoreRadarControl : FrameworkElement
             double rad = deg * Math.PI / 180.0;
             bool major = i % 6 == 0;
             double rIn = major ? outerR * 0.915 : outerR * 0.938;
-            var col = major ? Color.FromArgb(180, 255, 174, 56) : Color.FromArgb(75, 130, 138, 160);
+            var col = major ? Color.FromArgb(180, th.Light.R, th.Light.G, th.Light.B) : Color.FromArgb(75, 130, 138, 160);
             dc.DrawLine(new Pen(new SolidColorBrush(col), major ? 1.6 : 0.9),
                 new Point(cx + Math.Cos(rad) * rIn, cy + Math.Sin(rad) * rIn),
                 new Point(cx + Math.Cos(rad) * rTickOut, cy + Math.Sin(rad) * rTickOut));
@@ -115,14 +116,14 @@ public class CoreRadarControl : FrameworkElement
         DrawQuadrant(dc, center, outerR, size, dpi, 98, 172, GpuPercent, "GPU", GpuSubText,
             Color.FromRgb(203, 213, 225), Color.FromRgb(148, 163, 184), true);
         DrawQuadrant(dc, center, outerR, size, dpi, 188, 262, CpuPercent, "CPU", CpuSubText,
-            Color.FromRgb(255, 193, 77), Color.FromRgb(255, 138, 0), false);
+            th.Light, th.Dark, false);
 
         // Inner precision glass ring
         double midR = outerR * 0.545;
         dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(12, 13, 18)),
-            new Pen(new SolidColorBrush(Color.FromArgb(140, 255, 159, 26)), 1.2), center, midR, midR);
+            new Pen(new SolidColorBrush(Color.FromArgb(140, th.Main.R, th.Main.G, th.Main.B)), 1.2), center, midR, midR);
 
-        // Kinetic amber-gold dotted equalizer ring
+        // Kinetic accent dotted equalizer ring
         int dots = 48;
         double dotR = outerR * 0.482;
         int lit = (int)Math.Round((Math.Clamp(TotalPercent, 0, 100) / 100.0) * dots);
@@ -133,8 +134,8 @@ public class CoreRadarControl : FrameworkElement
             var pt = new Point(cx + Math.Cos(rad) * dotR, cy + Math.Sin(rad) * dotR);
             if (isLit)
             {
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, 255, 159, 26)), null, pt, size * 0.011, size * 0.011);
-                dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 184, 64)), null, pt, size * 0.0062, size * 0.0062);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, th.Main.R, th.Main.G, th.Main.B)), null, pt, size * 0.011, size * 0.011);
+                dc.DrawEllipse(new SolidColorBrush(th.Light), null, pt, size * 0.0062, size * 0.0062);
             }
             else
             {
@@ -155,12 +156,12 @@ public class CoreRadarControl : FrameworkElement
         var pillW = size * 0.28;
         var pillH = size * 0.056;
         var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.058, pillW, pillH);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 159, 26)),
-            new Pen(new SolidColorBrush(Color.FromArgb(145, 255, 159, 26)), 1.0),
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(40, th.Main.R, th.Main.G, th.Main.B)),
+            new Pen(new SolidColorBrush(Color.FromArgb(145, th.Main.R, th.Main.G, th.Main.B)), 1.0),
             pillRect, pillH / 2.0, pillH / 2.0);
 
         var loadFt = new FormattedText("SYSTEM LOAD", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(Color.FromRgb(255, 193, 77)), dpi);
+            MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(th.Light), dpi);
         dc.DrawText(loadFt, new Point(cx - loadFt.Width / 2.0, pillRect.Y + (pillH - loadFt.Height) / 2.0));
     }
 

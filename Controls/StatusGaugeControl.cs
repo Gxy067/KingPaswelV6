@@ -33,8 +33,9 @@ public class StatusGaugeControl : FrameworkElement
         var center = new Point(cx, cy);
         double outerR = size * 0.46;
 
-        // Soft amber halo
-        dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(35, 255, 159, 26), Color.FromArgb(0, 255, 159, 26)),
+        var th = KingPaswel.Services.AppSettingsService.CurrentTheme;
+        // Soft accent halo
+        dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(35, th.Main.R, th.Main.G, th.Main.B), Color.FromArgb(0, th.Main.R, th.Main.G, th.Main.B)),
             null, center, outerR * 1.12, outerR * 1.12);
 
         // Dark track ring
@@ -50,13 +51,13 @@ public class StatusGaugeControl : FrameworkElement
         {
             double rad = (i * (360.0 / 48.0) - 90.0) * Math.PI / 180.0;
             bool active = i < lit;
-            var pen = new Pen(new SolidColorBrush(active ? Color.FromRgb(255, 176, 54) : Color.FromArgb(75, 100, 106, 130)), active ? 1.8 : 1.0);
+            var pen = new Pen(new SolidColorBrush(active ? th.Light : Color.FromArgb(75, 100, 106, 130)), active ? 1.8 : 1.0);
             dc.DrawLine(pen,
                 new Point(cx + Math.Cos(rad) * tIn, cy + Math.Sin(rad) * tIn),
                 new Point(cx + Math.Cos(rad) * tOut, cy + Math.Sin(rad) * tOut));
         }
 
-        // Amber glowing arc
+        // Accent glowing arc
         double arcR = outerR * 0.90;
         if (frac > 0.01)
         {
@@ -73,12 +74,12 @@ public class StatusGaugeControl : FrameworkElement
                 ctx.ArcTo(ep, new Size(arcR, arcR), 0, endDeg - startDeg > 180, SweepDirection.Clockwise, true, false);
             }
             geom.Freeze();
-            var grad = new LinearGradientBrush(Color.FromRgb(255, 200, 82), Color.FromRgb(245, 130, 0), new Point(0, 0), new Point(1, 1));
-            dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(70, 255, 159, 26)), 7.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geom);
+            var grad = new LinearGradientBrush(th.Light, th.Dark, new Point(0, 0), new Point(1, 1));
+            dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(70, th.Main.R, th.Main.G, th.Main.B)), 7.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geom);
             dc.DrawGeometry(null, new Pen(grad, 3.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geom);
 
-            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(95, 255, 159, 26)), null, ep, 6.8, 6.8);
-            dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(Color.FromRgb(255, 159, 26)), 1.4), ep, 3.6, 3.6);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(95, th.Main.R, th.Main.G, th.Main.B)), null, ep, 6.8, 6.8);
+            dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(th.Main), 1.4), ep, 3.6, 3.6);
         }
 
         // Inner glass core
@@ -91,7 +92,7 @@ public class StatusGaugeControl : FrameworkElement
         dc.DrawText(numFt, new Point(cx - numFt.Width / 2.0, cy - numFt.Height * 0.68));
 
         var lblFt = new FormattedText(Label.ToUpperInvariant(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            MonoTf, Math.Max(9, size * 0.075), new SolidColorBrush(Color.FromRgb(255, 182, 66)), dpi);
+            MonoTf, Math.Max(9, size * 0.075), new SolidColorBrush(th.Light), dpi);
         dc.DrawText(lblFt, new Point(cx - lblFt.Width / 2.0, cy + size * 0.07));
     }
 }

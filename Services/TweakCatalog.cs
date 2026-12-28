@@ -210,6 +210,7 @@ public static class TweakCatalog
         powerGrp.Items.Add(Reg("amd_ulps", "EnableUlps", "ปิด Ultra Low Power State ลดกระตุกและจอดำบน AMD", RegistryHive.LocalMachine, amdKey, "EnableUlps", RegistryValueKind.DWord, 0, 1, false, $@"{shortId}\EnableUlps = 0", true));
         powerGrp.Items.Add(Reg("amd_deepsleep", "PP_SclkDeepSleepDisable", "ปิด Deep Sleep ของคล็อกการ์ดจอ ให้วิ่งนิ่งขึ้น", RegistryHive.LocalMachine, amdKey, "PP_SclkDeepSleepDisable", RegistryValueKind.DWord, 1, 0, false, $@"{shortId}\PP_SclkDeepSleepDisable = 1", true));
         powerGrp.Items.Add(Reg("amd_thermal", "PP_ThermalAutoThrottling", "ปิดการลดคล็อกอัตโนมัติตามอุณหภูมิ (ระวังความร้อน)", RegistryHive.LocalMachine, amdKey, "PP_ThermalAutoThrottlingEnable", RegistryValueKind.DWord, 0, 1, true, $@"{shortId}\PP_ThermalAutoThrottlingEnable = 0", true));
+        powerGrp.Items.Last().IsRisky = true;
         powerGrp.Items.Add(Reg("amd_aspml0", "EnableAspmL0s", "ปิด PCIe ASPM L0s ลดความหน่วงสล็อตการ์ดจอ", RegistryHive.LocalMachine, amdKey, "EnableAspmL0s", RegistryValueKind.DWord, 0, 1, false, $@"{shortId}\EnableAspmL0s = 0", true));
         powerGrp.Items.Add(Reg("amd_aspml1", "EnableAspmL1", "ปิด PCIe ASPM L1 ไม่ให้การ์ดจอเข้าโหมดพักไฟ", RegistryHive.LocalMachine, amdKey, "EnableAspmL1", RegistryValueKind.DWord, 0, 1, false, $@"{shortId}\EnableAspmL1 = 0", true));
         powerGrp.Items.Add(Reg("amd_samu", "DisableSAMUPowerGating", "ปิด Power Gating ของ SAMU ลดอาการสะดุด", RegistryHive.LocalMachine, amdKey, "DisableSAMUPowerGating", RegistryValueKind.DWord, 1, 0, true, null, true));
@@ -249,6 +250,7 @@ public static class TweakCatalog
         dispGrp.Items.Add(Reg("amd_hags", "HwSchMode (HAGS)", "เปิด Hardware-accelerated GPU Scheduling", RegistryHive.LocalMachine, gfx, "HwSchMode", RegistryValueKind.DWord, 2, 1, false, @"GraphicsDrivers\HwSchMode = 2", true));
         dispGrp.Items.Add(Reg("amd_tdrdelay", "TdrDelay (8s)", "เพิ่มเวลารอป้องกันไดรเวอร์ AMD รีเซ็ต/เด้ง (Timeout)", RegistryHive.LocalMachine, gfx, "TdrDelay", RegistryValueKind.DWord, 8, null, true, @"GraphicsDrivers\TdrDelay = 8", true));
         dispGrp.Items.Add(Reg("amd_tdrlevel", "TdrLevel (ขั้นสูง)", "ปิด TDR recovery (ระวัง: หากค้างอาจต้องรีสตาร์ตเครื่อง)", RegistryHive.LocalMachine, gfx, "TdrLevel", RegistryValueKind.DWord, 0, 3, true, @"GraphicsDrivers\TdrLevel = 0", true));
+        dispGrp.Items.Last().IsRisky = true;
         dispGrp.Items.Add(Reg("amd_surf", "SurfaceFormatReplacements", "ปิดการแทนที่ Surface Format เพื่อความเสถียรของสี", RegistryHive.LocalMachine, amdKey, "SurfaceFormatReplacements", RegistryValueKind.DWord, 0, 1, true, null, true));
 
         return new TweakPageModel
@@ -790,6 +792,7 @@ public static class TweakCatalog
         privGrp.Items.Add(Reg("w_telem", "AllowTelemetry", "ส่งข้อมูลการใช้งานให้ Microsoft น้อยที่สุด", RegistryHive.LocalMachine, dcPol, "AllowTelemetry", RegistryValueKind.DWord, 0, 1, true));
         privGrp.Items.Add(Reg("w_otips", "AllowOnlineTips", "ปิดทิปออนไลน์ในหน้า Settings", RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer", "AllowOnlineTips", RegistryValueKind.DWord, 0, 1, true));
         privGrp.Items.Add(Reg("w_sac", "VerifiedAndReputablePolicyState", "ปิด Smart App Control ของ Windows 11...", RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\CI\Policy", "VerifiedAndReputablePolicyState", RegistryValueKind.DWord, 0, 1, true));
+        privGrp.Items.Last().IsRisky = true;
         privGrp.Items.Add(Reg("w_dsb", "IsDynamicSearchBoxEnabled", "ไม่แสดงรูปและข่าวในช่องค้นหา", RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", RegistryValueKind.DWord, 0, 1));
         _ = privacy;
 
@@ -867,16 +870,21 @@ public static class TweakCatalog
 
         var advKernel = new TweakGroup { Title = "Kernel Tweaks", Subtitle = "Memory, DPC, CPU fixes off", IconGeometry = IconShield };
         advKernel.Items.Add(Reg("ak_sehop", "KernelSEHOPEnabled", "ปิดการป้องกัน SEHOP ของแกน Windows", RegistryHive.LocalMachine, kernel, "KernelSEHOPEnabled", RegistryValueKind.DWord, 0, 1, true));
+        advKernel.Items.Last().IsRisky = true; advKernel.Items.Last().RequireRestart = true;
         advKernel.Items.Add(Reg("ak_tsx", "DisableTsx", "ตั้งค่าคำสั่ง TSX ของ CPU Intel", RegistryHive.LocalMachine, kernel, "DisableTsx", RegistryValueKind.DWord, 0, 1, true));
+        advKernel.Items.Last().RequireRestart = true;
         advKernel.Items.Add(Reg("ak_dist", "DistributeTimers", "กระจายตัวจับเวลาไปยังคอร์อื่น", RegistryHive.LocalMachine, kernel, "DistributeTimers", RegistryValueKind.DWord, 1, 0, true));
         advKernel.Items.Add(Reg("ak_dpct", "ThreadDpcEnable", "เปิด Threaded DPC เพื่อลด latency", RegistryHive.LocalMachine, kernel, "ThreadDpcEnable", RegistryValueKind.DWord, 1, 0, true));
         advKernel.Items.Add(Reg("ak_split", "SplitLargeCaches", "ค่าขั้นสูง ยังไม่มีคำอธิบาย", RegistryHive.LocalMachine, kernel, "SplitLargeCaches", RegistryValueKind.DWord, 0, null, true));
         advKernel.Items.Add(Reg("ak_mft", "NtfsMftZoneReservation", "สำรองพื้นที่ MFT ของ NTFS", RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\FileSystem", "NtfsMftZoneReservation", RegistryValueKind.DWord, 4, 1, true));
         advKernel.Items.Add(Reg("ak_fso", "FeatureSettingsOverride", "ปิดตัวป้องกันช่องโหว่ CPU (Spectre / Melt...", RegistryHive.LocalMachine, memMgmt, "FeatureSettingsOverride", RegistryValueKind.DWord, 3, null, true));
+        advKernel.Items.Last().IsRisky = true; advKernel.Items.Last().RequireRestart = true;
         advKernel.Items.Add(Reg("ak_fsom", "FeatureSettingsOverrideMask", "ปิดตัวป้องกันช่องโหว่ CPU (Spectre / Melt...", RegistryHive.LocalMachine, memMgmt, "FeatureSettingsOverrideMask", RegistryValueKind.DWord, 3, null, true));
+        advKernel.Items.Last().IsRisky = true; advKernel.Items.Last().RequireRestart = true;
 
         var exploitGrp = new TweakGroup { Title = "Exploit Protection", Subtitle = "Turns all of it off", IconGeometry = IconShield };
         exploitGrp.Items.Add(Reg("ex_off", "Exploit Protection", "ปิดตัวป้องกันการเจาะระบบของ Windows (มีความเสี่ยง)", RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "MitigationOptions_KT", RegistryValueKind.DWord, 0, null, true));
+        exploitGrp.Items.Last().IsRisky = true; exploitGrp.Items.Last().RequireRestart = true;
 
         return new TweakPageModel
         {

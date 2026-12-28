@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private readonly HomeView _homeView = new();
     private readonly TweakPageView _tweakView = new();
     private readonly CleanupView _cleanupView;
+    private readonly StartupServicesView _startupView = new();
+    private readonly SettingsView _settingsView = new();
     private readonly LogView _logView = new();
 
     private readonly DispatcherTimer _timer = new();
@@ -42,10 +44,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
         _cleanupView = new CleanupView(_cleanup);
         _pages = TweakCatalog.BuildAllPages();
 
+        AppSettingsService.ThemeOrLanguageChanged += ApplyLiveThemeAndLanguage;
         BuildNavigation();
 
         _homeView.BoostRequested += HandleBoost;
@@ -65,6 +69,10 @@ public partial class MainWindow : Window
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
         _tweakView.LogRequested += msg => _logView.Add(msg);
         _cleanupView.LogMessage += msg => _logView.Add(msg);
+        _startupView.LogMessage += msg => _logView.Add(msg);
+        _settingsView.LogMessage += msg => _logView.Add(msg);
+        _settingsView.ExportRequested += HandleExportPreset;
+        _settingsView.ImportRequested += HandleImportPreset;
 
         // Wire System Tray actions
         _tray.OpenRequested += () => Dispatcher.Invoke(RestoreFromTray);
@@ -94,7 +102,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.2 initialized");
+        _logView.Add("KingPaswel v2.3 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -142,12 +150,12 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.3 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
         // 1. Test every sidebar navigation button
-        string[] allNavs = { "home", "cpu", "mousekb", "network", "nettweak", "nvidia", "amd", "powerplan", "timer", "windows", "cleanup", "log" };
+        string[] allNavs = { "home", "cpu", "mousekb", "network", "nettweak", "nvidia", "amd", "powerplan", "timer", "windows", "startup", "cleanup", "settings", "log" };
         foreach (var nav in allNavs)
         {
             Navigate(nav);
@@ -252,8 +260,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.3.0", "2.2.0") && !UpdateService.IsNewerVersion("v2.1.0", "2.2.0") && !UpdateService.IsNewerVersion("2.2.0", "2.2.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.3.0 > 2.2.0, v2.1.0 <= 2.2.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.4.0", "2.3.0") && !UpdateService.IsNewerVersion("v2.2.0", "2.3.0") && !UpdateService.IsNewerVersion("2.3.0", "2.3.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.4.0 > 2.3.0, v2.2.0 <= 2.3.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -279,6 +287,43 @@ public partial class MainWindow : Window
         _tray.SyncStates(false, true);
         Check("System Tray [NotifyIcon & Menu]", true, "Tray icon & context menu ready");
 
+        // 14. Verify Startup Apps & Services manager
+        _startupView.ReloadAll();
+        Check("Startup & Services [Live Scan]", _startupView.ServiceCount > 0,
+            $"Apps={_startupView.StartupAppCount}, Services={_startupView.ServiceCount}");
+
+        // 15. Verify RESTART & RISKY badges exist on key tweaks
+        var allItems = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).ToList();
+        int restartCnt = allItems.Count(i => i.RequireRestart);
+        int riskyCnt = allItems.Count(i => i.IsRisky);
+        Check("Badges [RESTART / RISKY flags]", restartCnt >= 10 && riskyCnt >= 4, $"RESTART={restartCnt}, RISKY={riskyCnt}");
+
+        // 16. Verify Theme Accent Picker & TH/EN switch live (then restore)
+        string origTheme = AppSettingsService.CurrentTheme.Id;
+        string origLang = AppSettingsService.Current.Language;
+        AppSettingsService.ApplyTheme("amd", save: false, raiseEvent: true);
+        bool themeSwitched = AppSettingsService.CurrentTheme.Id == "amd";
+        AppSettingsService.SetLanguage("en", save: false, raiseEvent: true);
+        bool langSwitched = AppSettingsService.IsEnglish;
+        AppSettingsService.ApplyTheme(origTheme, save: false, raiseEvent: true);
+        AppSettingsService.SetLanguage(origLang, save: false, raiseEvent: true);
+        Check("Theme Accent & TH/EN [Live Switch]", themeSwitched && langSwitched, "Switched to AMD Red + EN then restored");
+
+        // 17. Verify Export / Import Preset JSON round-trip
+        string tmpPreset = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kp_selftest_preset.json");
+        try
+        {
+            var sampleIds = allItems.Where(i => i.IsAppliedOnMachine).Select(i => i.Id).Take(5).ToList();
+            AppSettingsService.ExportPreset(tmpPreset, sampleIds);
+            var loaded = AppSettingsService.ImportPreset(tmpPreset);
+            bool roundTrip = loaded != null && loaded.EnabledTweakIds.Count == sampleIds.Count;
+            Check("Preset Export/Import [.json]", roundTrip, $"Round-tripped {sampleIds.Count} IDs");
+        }
+        finally
+        {
+            try { if (File.Exists(tmpPreset)) File.Delete(tmpPreset); } catch { }
+        }
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -288,7 +333,7 @@ public partial class MainWindow : Window
     private async Task CaptureVerificationScreenshotsAsync(string outDir)
     {
         Directory.CreateDirectory(outDir);
-        string[] navs = { "home", "cpu", "network", "amd", "powerplan", "cleanup", "log" };
+        string[] navs = { "home", "cpu", "network", "amd", "windows", "startup", "settings", "cleanup", "log" };
         foreach (var nav in navs)
         {
             Navigate(nav);
@@ -360,8 +405,10 @@ public partial class MainWindow : Window
         AddNavButton("windows", "Windows", "M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z");
 
         AddNavHeader("UTILITIES");
-        AddNavButton("cleanup", "Cleanup", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
-        AddNavButton("log", "Log", "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
+        AddNavButton("startup", AppSettingsService.T("Startup & Services", "Startup & Services"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("cleanup", AppSettingsService.T("Cleanup", "Cleanup"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
+        AddNavButton("settings", AppSettingsService.T("Settings", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");
+        AddNavButton("log", AppSettingsService.T("Log", "Log"), "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
     }
 
     private void AddNavHeader(string text)
@@ -373,7 +420,7 @@ public partial class MainWindow : Window
             FontWeight = FontWeights.Bold,
             Foreground = new SolidColorBrush(Color.FromRgb(108, 114, 136)),
             FontFamily = (FontFamily)FindResource("MonoFont"),
-            Margin = new Thickness(12, 15, 0, 6)
+            Margin = new Thickness(12, 10, 0, 4)
         });
     }
 
@@ -384,8 +431,8 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
             BorderBrush = Brushes.Transparent,
-            Padding = new Thickness(0, 8.5, 10, 8.5),
-            Margin = new Thickness(0, 1.5, 0, 1.5),
+            Padding = new Thickness(0, 6.0, 10, 6.0),
+            Margin = new Thickness(0, 1.0, 0, 1.0),
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand
         };
@@ -480,23 +527,35 @@ public partial class MainWindow : Window
         foreach (var kv in _navButtons)
         {
             bool active = kv.Key == id;
+            var th = AppSettingsService.CurrentTheme;
             kv.Value.pill.Background = active
-                ? new LinearGradientBrush(Color.FromRgb(38, 28, 12), Color.FromRgb(20, 19, 25), new Point(0, 0), new Point(1, 0))
+                ? new LinearGradientBrush(th.CardTint, Color.FromRgb(20, 19, 25), new Point(0, 0), new Point(1, 0))
                 : Brushes.Transparent;
             kv.Value.pill.BorderBrush = active
-                ? new SolidColorBrush(Color.FromRgb(108, 72, 18))
+                ? new SolidColorBrush(th.BorderTint)
                 : Brushes.Transparent;
             kv.Value.indicator.Visibility = active ? Visibility.Visible : Visibility.Hidden;
             kv.Value.indicator.Opacity = 1.0;
+            kv.Value.indicator.Background = (Brush)FindResource("AmberGradient");
             kv.Value.label.Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(198, 202, 218));
             kv.Value.label.FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
-            kv.Value.icon.Stroke = active ? new SolidColorBrush(Color.FromRgb(255, 174, 52)) : new SolidColorBrush(Color.FromRgb(142, 148, 172));
+            kv.Value.icon.Stroke = active ? new SolidColorBrush(th.Light) : new SolidColorBrush(Color.FromRgb(142, 148, 172));
         }
 
         ContentHost.Children.Clear();
         if (id == "home")
         {
             ContentHost.Children.Add(_homeView);
+        }
+        else if (id == "startup")
+        {
+            ContentHost.Children.Add(_startupView);
+            _startupView.EnsureLoaded();
+        }
+        else if (id == "settings")
+        {
+            _settingsView.RefreshSelectionVisuals();
+            ContentHost.Children.Add(_settingsView);
         }
         else if (id == "cleanup")
         {
@@ -758,6 +817,79 @@ public partial class MainWindow : Window
         {
             _isUpdating = false;
             BtnUpdate.IsEnabled = true;
+        }
+    }
+
+    private void ApplyLiveThemeAndLanguage()
+    {
+        var th = AppSettingsService.CurrentTheme;
+        CursorSpotlight.Fill = new RadialGradientBrush(
+            new GradientStopCollection
+            {
+                new(Color.FromArgb(0x22, th.Main.R, th.Main.G, th.Main.B), 0),
+                new(Color.FromArgb(0x0C, th.Main.R, th.Main.G, th.Main.B), 0.45),
+                new(Color.FromArgb(0x00, th.Main.R, th.Main.G, th.Main.B), 1)
+            });
+        _startupView.ApplyLanguage();
+        _settingsView.RefreshSelectionVisuals();
+        Navigate(_activeNav);
+        TickTelemetry();
+    }
+
+    private void HandleExportPreset()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "KingPaswel Preset (*.json)|*.json",
+            FileName = $"KingPaswel-Preset-{DateTime.Now:yyyyMMdd}.json"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            var ids = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items)
+                .Where(i => i.IsEnabled).Select(i => i.Id).ToList();
+            AppSettingsService.ExportPreset(dlg.FileName, ids);
+            string msg = $"ส่งออก Preset สำเร็จ ({ids.Count} รายการ) -> {System.IO.Path.GetFileName(dlg.FileName)}";
+            _settingsView.ShowPresetStatus(msg);
+            _logView.Add(msg);
+        }
+        catch (Exception ex)
+        {
+            _settingsView.ShowPresetStatus($"Export ล้มเหลว: {ex.Message}");
+        }
+    }
+
+    private void HandleImportPreset()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "KingPaswel Preset (*.json)|*.json"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            var preset = AppSettingsService.ImportPreset(dlg.FileName);
+            if (preset == null) return;
+            var set = new HashSet<string>(preset.EnabledTweakIds, StringComparer.OrdinalIgnoreCase);
+            int matched = 0;
+            foreach (var it in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items))
+            {
+                bool enable = set.Contains(it.Id);
+                if (enable) matched++;
+                it.IsEnabled = enable;
+            }
+            if (!string.IsNullOrWhiteSpace(preset.ThemeId))
+                AppSettingsService.ApplyTheme(preset.ThemeId);
+            if (!string.IsNullOrWhiteSpace(preset.Language))
+                AppSettingsService.SetLanguage(preset.Language);
+            string msg = $"นำเข้า Preset สำเร็จ (เลือกไว้ {matched} รายการ — กด Apply selected ในแต่ละหน้าเพื่อยืนยัน)";
+            _settingsView.ShowPresetStatus(msg);
+            _logView.Add(msg);
+            _tweakView.RefreshVisuals();
+        }
+        catch (Exception ex)
+        {
+            _settingsView.ShowPresetStatus($"Import ล้มเหลว: {ex.Message}");
         }
     }
 
