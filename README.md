@@ -1,4 +1,4 @@
-# KingPaswel v2.3
+# KingPaswel v2.4
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -32,6 +32,7 @@
 - **RESTART / RISKY Badges** — ป้ายเตือนเล็ก ๆ บนการ์ดที่ต้องรีสตาร์ตเครื่องหรือมีผลต่อความปลอดภัย
 - **Export / Import Preset (`.json`)** — ส่งออกและนำเข้าชุดการตั้งค่าของตัวเองเพื่อเก็บสำรองหรือแชร์ให้เพื่อน
 - **Theme Accent Picker & TH/EN** — เลือกสีธีมสด ๆ ได้ 4 สี (`Amber Gold`, `AMD Red`, `NVIDIA Green`, `Cyber Blue`) พร้อมสลับภาษาไทย/อังกฤษได้ทันที
+- **FiveM Affinity & Priority Manager** — จัดการคอร์ CPU (`All Cores`, `No Core 0`, `Physical / Even`, `Odd Threads`, `First/Last Half` หรือคลิกทีละคอร์), เลือก Priority (`Idle` → `High` / `RealTime`), ตั้ง `Auto-Apply` เมื่อเปิดเกม และบันทึก `IFEO PerfOptions` ถาวรใน Registry
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

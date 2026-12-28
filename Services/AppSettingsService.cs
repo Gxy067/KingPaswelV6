@@ -12,6 +12,10 @@ public class AppSettingsData
     public string ThemeId { get; set; } = "amber";
     public string Language { get; set; } = "th";
     public bool AutoGameBoost { get; set; } = true;
+    public string FiveMPriority { get; set; } = "High";
+    public long FiveMAffinityMask { get; set; } = 0; // 0 = All cores
+    public bool FiveMAutoApply { get; set; } = false;
+    public bool FiveMIncludeSubProcs { get; set; } = false;
 }
 
 public class PresetFile

@@ -21,8 +21,10 @@ public partial class MainWindow : Window
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
+    private readonly FiveMManagerService _fivemService = new();
     private readonly TrayService _tray = new();
     private readonly DnsService _dns = new();
+    private readonly HashSet<int> _fivemAutoAppliedPids = new();
     private UpdateCheckResult? _availableUpdate;
     private bool _isUpdating;
     private bool _allowClose;
@@ -33,6 +35,7 @@ public partial class MainWindow : Window
     private readonly HomeView _homeView = new();
     private readonly TweakPageView _tweakView = new();
     private readonly CleanupView _cleanupView;
+    private readonly FiveMManagerView _fivemView;
     private readonly StartupServicesView _startupView = new();
     private readonly SettingsView _settingsView = new();
     private readonly LogView _logView = new();
@@ -47,6 +50,7 @@ public partial class MainWindow : Window
         AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
         _cleanupView = new CleanupView(_cleanup);
+        _fivemView = new FiveMManagerView(_fivemService);
         _pages = TweakCatalog.BuildAllPages();
 
         AppSettingsService.ThemeOrLanguageChanged += ApplyLiveThemeAndLanguage;
@@ -69,6 +73,7 @@ public partial class MainWindow : Window
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
         _tweakView.LogRequested += msg => _logView.Add(msg);
         _cleanupView.LogMessage += msg => _logView.Add(msg);
+        _fivemView.LogMessage += msg => _logView.Add(msg);
         _startupView.LogMessage += msg => _logView.Add(msg);
         _settingsView.LogMessage += msg => _logView.Add(msg);
         _settingsView.ExportRequested += HandleExportPreset;
@@ -102,7 +107,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.3 initialized");
+        _logView.Add("KingPaswel v2.4 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -150,12 +155,12 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.3 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.4 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
         // 1. Test every sidebar navigation button
-        string[] allNavs = { "home", "cpu", "mousekb", "network", "nettweak", "nvidia", "amd", "powerplan", "timer", "windows", "startup", "cleanup", "settings", "log" };
+        string[] allNavs = { "home", "cpu", "mousekb", "network", "nettweak", "nvidia", "amd", "powerplan", "timer", "windows", "fivem", "startup", "cleanup", "settings", "log" };
         foreach (var nav in allNavs)
         {
             Navigate(nav);
@@ -260,8 +265,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.4.0", "2.3.0") && !UpdateService.IsNewerVersion("v2.2.0", "2.3.0") && !UpdateService.IsNewerVersion("2.3.0", "2.3.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.4.0 > 2.3.0, v2.2.0 <= 2.3.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.5.0", "2.4.0") && !UpdateService.IsNewerVersion("v2.3.1", "2.4.0") && !UpdateService.IsNewerVersion("2.4.0", "2.4.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.5.0 > 2.4.0, v2.3.1 <= 2.4.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -324,6 +329,20 @@ public partial class MainWindow : Window
             try { if (File.Exists(tmpPreset)) File.Delete(tmpPreset); } catch { }
         }
 
+        // 18. Verify FiveM Affinity & Priority Manager
+        bool fivemMatchOk = FiveMManagerService.IsFiveMProcess("FiveM_b3258_GTAProcess", out var r1, out var m1) && m1 && r1 == "Main Game" &&
+                            FiveMManagerService.IsFiveMProcess("FiveM_ChromeBrowser", out var r2, out var m2) && !m2 &&
+                            !FiveMManagerService.IsFiveMProcess("notepad", out _, out _);
+        long maskAll = _fivemService.PresetMask("all");
+        long maskNo0 = _fivemService.PresetMask("nocore0");
+        long maskEven = _fivemService.PresetMask("even");
+        bool maskOk = maskAll == _fivemService.AllCoresMask &&
+                      (_fivemService.CoreCount <= 1 || (maskNo0 & 1L) == 0) &&
+                      (maskEven & 1L) == 1L &&
+                      _fivemView.CoreButtonCount == _fivemService.CoreCount;
+        Check("FiveM Manager [Process Match & Core Grid]", fivemMatchOk && maskOk,
+            $"Cores={_fivemService.CoreCount}, NoCore0=0x{maskNo0:X}, Even=0x{maskEven:X}, Running={_fivemView.DetectedProcessCount}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -333,7 +352,7 @@ public partial class MainWindow : Window
     private async Task CaptureVerificationScreenshotsAsync(string outDir)
     {
         Directory.CreateDirectory(outDir);
-        string[] navs = { "home", "cpu", "network", "amd", "windows", "startup", "settings", "cleanup", "log" };
+        string[] navs = { "home", "fivem", "amd", "settings" };
         foreach (var nav in navs)
         {
             Navigate(nav);
@@ -350,9 +369,9 @@ public partial class MainWindow : Window
             });
         }
 
-        // Capture live theme switching checks (AMD Red, NVIDIA Green, Cyber Blue) without saving
+        // Capture live theme switching check on FiveM Manager (AMD Red & Cyber Blue)
         string origTheme = AppSettingsService.CurrentTheme.Id;
-        foreach (var (tid, view) in new[] { ("amd", "home"), ("nvidia", "amd"), ("blue", "settings") })
+        foreach (var (tid, view) in new[] { ("amd", "fivem"), ("blue", "fivem") })
         {
             Dispatcher.Invoke(() => AppSettingsService.ApplyTheme(tid, save: false, raiseEvent: true));
             Navigate(view);
@@ -404,6 +423,29 @@ public partial class MainWindow : Window
                     ? $"{top.DisplayName} ({top.MemoryMb:0} MB) · BOOSTED"
                     : $"{top.DisplayName} ({top.MemoryMb:0} MB) detected";
                 Dispatcher.Invoke(() => _homeView.UpdateGameStatus(status, top.IsBoosted));
+
+                // Dedicated FiveM Affinity & Priority Auto-Apply
+                if (AppSettingsService.Current.FiveMAutoApply)
+                {
+                    var fivems = _fivemService.ScanProcesses();
+                    var liveIds = fivems.Select(p => p.Pid).ToHashSet();
+                    _fivemAutoAppliedPids.RemoveWhere(id => !liveIds.Contains(id));
+                    var targets = AppSettingsService.Current.FiveMIncludeSubProcs
+                        ? fivems
+                        : fivems.Where(p => p.IsMainGame || p.Role == "Launcher").ToList();
+                    if (targets.Any(t => !_fivemAutoAppliedPids.Contains(t.Pid)))
+                    {
+                        var (ap, _, msgs) = _fivemService.ApplyLive(
+                            AppSettingsService.Current.FiveMPriority,
+                            AppSettingsService.Current.FiveMAffinityMask == 0 ? _fivemService.AllCoresMask : AppSettingsService.Current.FiveMAffinityMask,
+                            AppSettingsService.Current.FiveMIncludeSubProcs);
+                        if (ap > 0)
+                        {
+                            foreach (var t in targets) _fivemAutoAppliedPids.Add(t.Pid);
+                            foreach (var m in msgs) _logView.Add($"[Auto] {m}");
+                        }
+                    }
+                }
             });
         }
     }
@@ -425,6 +467,7 @@ public partial class MainWindow : Window
         AddNavButton("windows", "Windows", "M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z");
 
         AddNavHeader("UTILITIES");
+        AddNavButton("fivem", "FiveM Affinity", "M6 11h4M8 9v4M15 10h.01M17 12h.01M5 7h14a4 4 0 014 4v3a3 3 0 01-5.12 2.12L15 14H9l-2.88 2.12A3 3 0 011 14v-3a4 4 0 014-4z");
         AddNavButton("startup", AppSettingsService.T("Startup & Services", "Startup & Services"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
         AddNavButton("cleanup", AppSettingsService.T("Cleanup", "Cleanup"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
         AddNavButton("settings", AppSettingsService.T("Settings", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");
@@ -440,7 +483,7 @@ public partial class MainWindow : Window
             FontWeight = FontWeights.Bold,
             Foreground = new SolidColorBrush(Color.FromRgb(108, 114, 136)),
             FontFamily = (FontFamily)FindResource("MonoFont"),
-            Margin = new Thickness(12, 10, 0, 4)
+            Margin = new Thickness(12, 8, 0, 3)
         });
     }
 
@@ -451,8 +494,8 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
             BorderBrush = Brushes.Transparent,
-            Padding = new Thickness(0, 6.0, 10, 6.0),
-            Margin = new Thickness(0, 1.0, 0, 1.0),
+            Padding = new Thickness(0, 5.0, 10, 5.0),
+            Margin = new Thickness(0, 0.5, 0, 0.5),
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand
         };
@@ -566,6 +609,11 @@ public partial class MainWindow : Window
         if (id == "home")
         {
             ContentHost.Children.Add(_homeView);
+        }
+        else if (id == "fivem")
+        {
+            _fivemView.RefreshAll();
+            ContentHost.Children.Add(_fivemView);
         }
         else if (id == "startup")
         {
@@ -848,6 +896,8 @@ public partial class MainWindow : Window
         UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
         _homeView.RefreshTheme();
         _tweakView.RefreshTheme();
+        _fivemView.ApplyLanguage();
+        _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();
         _settingsView.RefreshSelectionVisuals();
         Navigate(_activeNav);
