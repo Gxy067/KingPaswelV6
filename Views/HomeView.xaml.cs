@@ -19,6 +19,7 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
+        LoadSpark.AccentColor = AppSettingsService.CurrentTheme.Main;
     }
 
     public void UpdateTelemetry(TelemetrySnapshot s, int totalTweaksOn)
@@ -89,6 +90,15 @@ public partial class HomeView : UserControl
         TxtStatTimer.Text = $"{s.TimerMs:0.0} ms";
         TxtStatPlan.Text = s.PowerPlanName;
         TxtStatTweaks.Text = $"{totalTweaksOn} ON";
+    }
+
+    public void RefreshTheme()
+    {
+        var th = AppSettingsService.CurrentTheme;
+        LoadSpark.AccentColor = th.Main;
+        LoadSpark.InvalidateVisual();
+        NetSpark.InvalidateVisual();
+        Radar.InvalidateVisual();
     }
 
     public void UpdateGameStatus(string text, bool active)

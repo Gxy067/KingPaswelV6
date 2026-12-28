@@ -112,7 +112,7 @@ public class CoreRadarControl : FrameworkElement
         DrawQuadrant(dc, center, outerR, size, dpi, -82, -8, RamPercent, "MEMORY", RamSubText,
             Color.FromRgb(241, 245, 249), Color.FromRgb(203, 213, 225), false);
         DrawQuadrant(dc, center, outerR, size, dpi, 8, 82, DiskPercent, "STORAGE", DiskSubText,
-            Color.FromRgb(251, 146, 60), Color.FromRgb(234, 88, 12), true);
+            th.Main, th.Dark, true);
         DrawQuadrant(dc, center, outerR, size, dpi, 98, 172, GpuPercent, "GPU", GpuSubText,
             Color.FromRgb(203, 213, 225), Color.FromRgb(148, 163, 184), true);
         DrawQuadrant(dc, center, outerR, size, dpi, 188, 262, CpuPercent, "CPU", CpuSubText,

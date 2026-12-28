@@ -91,20 +91,69 @@ public static class AppSettingsService
         var res = Application.Current?.Resources;
         if (res != null)
         {
-            res["AmberBrush"] = new SolidColorBrush(theme.Main);
-            res["AmberSoftBrush"] = new SolidColorBrush(Color.FromArgb(0x26, theme.Main.R, theme.Main.G, theme.Main.B));
+            var m = theme.Main;
+            var l = theme.Light;
+            var d = theme.Dark;
+            var ct = theme.CardTint;
+            var bt = theme.BorderTint;
+
+            // Core accent color & solid brushes
+            res["AmberColor"] = m;
+            res["AmberLightColor"] = l;
+            res["AmberBrush"] = new SolidColorBrush(m);
+            res["AmberLightBrush"] = new SolidColorBrush(l);
+            res["AmberSoftBrush"] = new SolidColorBrush(Color.FromArgb(0x26, m.R, m.G, m.B));
+            res["AmberHaloBrush"] = new SolidColorBrush(Color.FromArgb(0x2E, m.R, m.G, m.B));
+
+            // Tinted dark card / badge backgrounds & borders
+            res["AmberTintBgBrush"] = new SolidColorBrush(ct);
+            res["AmberTintBorderBrush"] = new SolidColorBrush(bt);
+            res["AmberSubtleBorderBrush"] = new SolidColorBrush(Color.FromArgb(0x66, m.R, m.G, m.B));
+
+            // Main gradient (buttons, toggles, progress bars, indicators)
             res["AmberGradient"] = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(theme.Light, 0.0),
-                    new(theme.Main, 0.55),
-                    new(theme.Dark, 1.0)
+                    new(l, 0.0),
+                    new(m, 0.55),
+                    new(d, 1.0)
                 },
                 new Point(0, 0), new Point(1, 1));
+
+            // Active card subtle glow gradient
             res["AmberCardGlow"] = new LinearGradientBrush(
-                theme.CardTint,
+                ct,
                 Color.FromRgb(0x12, 0x12, 0x18),
                 new Point(0, 0), new Point(1, 0));
+
+            // Hero banner / Discord / Reduce Memory card gradient
+            res["AmberHeroBg"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(0xD8, ct.R, ct.G, ct.B), 0.0),
+                    new(Color.FromRgb(0x10, 0x11, 0x18), 0.50),
+                    new(Color.FromRgb(0x0D, 0x0E, 0x14), 1.0)
+                },
+                new Point(0, 0), new Point(1, 0.4));
+
+            // Outer window ambient top gradient
+            res["TopShellBg"] = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromRgb((byte)(ct.R * 0.72), (byte)(ct.G * 0.72), (byte)(ct.B * 0.72)), 0.0),
+                    new(Color.FromRgb(0x0B, 0x0C, 0x11), 0.28),
+                    new(Color.FromRgb(0x07, 0x07, 0x09), 1.0)
+                },
+                new Point(0.5, 0), new Point(0.5, 1));
+
+            // Spotlight radial brush
+            res["SpotlightBrush"] = new RadialGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(0x22, m.R, m.G, m.B), 0.0),
+                    new(Color.FromArgb(0x0C, m.R, m.G, m.B), 0.45),
+                    new(Color.FromArgb(0x00, m.R, m.G, m.B), 1.0)
+                });
         }
 
         if (save) Save();

@@ -15,7 +15,7 @@
         <!-- Header -->
         <Grid Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock Text="SYSTEM MAINTENANCE" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F1A" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock Text="SYSTEM MAINTENANCE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                 <TextBlock Text="Cleanup &amp; Memory" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{StaticResource DisplayFont}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -27,15 +27,9 @@
         </Grid>
 
         <!-- Reduce Memory Hero Card -->
-        <Border Grid.Row="1" ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="#382B14" BorderThickness="1"
+        <Border Grid.Row="1" ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                Background="{DynamicResource AmberHeroBg}"
                 Padding="20,16" Margin="0,0,0,18">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#1F170B" Offset="0"/>
-                    <GradientStop Color="#101118" Offset="0.65"/>
-                    <GradientStop Color="#0E0F15" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -44,9 +38,9 @@
                 <StackPanel Grid.Column="0" Margin="0,0,22,0">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Reduce Memory" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        <Border Margin="10,0,0,0" Background="#2B1F0B" BorderBrush="#FF9F1A" BorderThickness="0.7"
+                        <Border Margin="10,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}" BorderThickness="0.7"
                                 CornerRadius="6" Padding="7,1.5" VerticalAlignment="Center">
-                            <TextBlock Text="RAM TRIM" FontSize="9" FontWeight="Bold" Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock Text="RAM TRIM" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                         </Border>
                     </StackPanel>
                     <TextBlock x:Name="TxtMemSummary" Text="ใช้อยู่ 0.0 / 0.0 GB (0%) · ว่าง 0 MB"
@@ -86,7 +80,7 @@
                                 <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
                                         CornerRadius="8" Padding="10,4" Margin="16,0,18,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding SizeText}" FontSize="12" FontWeight="Bold"
-                                               Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"/>
+                                               Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                                 </Border>
                                 <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
                                               IsChecked="{Binding IsEnabled, Mode=TwoWay}"

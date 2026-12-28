@@ -22,7 +22,7 @@
                 <Grid>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="TxtEyebrow" Text="TWEAKS 01" FontSize="10" FontWeight="Bold"
-                                   Foreground="#FF9F1A" FontFamily="{StaticResource MonoFont}"/>
+                                   Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtPageTitle" Text="CPU" FontSize="24" FontWeight="Bold"
                                    Foreground="#FFFFFF" Margin="0,1,0,0" FontFamily="{StaticResource DisplayFont}"/>
                     </StackPanel>
@@ -37,10 +37,10 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Path Grid.Column="0" Data="M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35"
-                                      Stroke="#FF9F1A" StrokeThickness="1.6" Width="13" Height="13"
+                                      Stroke="{DynamicResource AmberBrush}" StrokeThickness="1.6" Width="13" Height="13"
                                       Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBox x:Name="TxtSearch" Grid.Column="1" Background="Transparent" BorderThickness="0"
-                                         Foreground="#FFFFFF" CaretBrush="#FF9F1A" FontSize="12"
+                                         Foreground="#FFFFFF" CaretBrush="{DynamicResource AmberBrush}" FontSize="12"
                                          VerticalContentAlignment="Center" TextChanged="TxtSearch_TextChanged"/>
                             </Grid>
                         </Border>
@@ -53,12 +53,12 @@
                 <StackPanel>
                     <!-- DNS Switcher & Ping Tester (shown on Network page only) -->
                     <Border x:Name="DnsPanel" Visibility="Collapsed"
-                            Background="#0F1016" BorderBrush="#342815" BorderThickness="1"
+                            Background="#0F1016" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="15,12" Margin="0,0,0,12">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Background="{StaticResource AmberGradient}" CornerRadius="5" Padding="6,1.5" Margin="0,0,8,0">
+                                    <Border Background="{DynamicResource AmberGradient}" CornerRadius="5" Padding="6,1.5" Margin="0,0,8,0">
                                         <TextBlock Text="DNS" FontSize="9.5" FontWeight="Bold" Foreground="#0A0A0C" FontFamily="{StaticResource MonoFont}"/>
                                     </Border>
                                     <TextBlock Text="DNS Switcher &amp; Ping Tester" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
@@ -84,7 +84,7 @@
                             </WrapPanel>
 
                             <TextBlock x:Name="TxtPingResult" Text="กด Ping Test เพื่อวัดค่า Ping, Jitter และ Packet Loss"
-                                       FontSize="11" Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"/>
+                                       FontSize="11" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                         </StackPanel>
                     </Border>
 
@@ -110,7 +110,7 @@
                 <Grid Grid.Row="0">
                     <TextBlock Text="CONTROL PANEL" FontSize="10.5" FontWeight="Bold"
                                Foreground="#9FA6BC" FontFamily="{StaticResource MonoFont}"/>
-                    <Ellipse Width="7" Height="7" Fill="#FF9F1A" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <Ellipse Width="7" Height="7" Fill="{DynamicResource AmberBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                 </Grid>
 
                 <ctrl:StatusGaugeControl x:Name="Gauge" Grid.Row="1" Width="146" Height="146"
@@ -131,7 +131,7 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Text="INSPECTOR" FontSize="9" FontWeight="Bold"
-                                   Foreground="#FF9F1A" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5"/>
+                                   Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,0,0,5"/>
                         <TextBlock x:Name="TxtInspectDesc" Grid.Row="1" Text="ชี้ที่การตั้งค่าเพื่อดูรายละเอียด"
                                    FontSize="11.5" Foreground="#D8DCE8" TextWrapping="Wrap"/>
                         <TextBlock x:Name="TxtInspectDetail" Grid.Row="2" Text="" FontSize="10"
@@ -142,19 +142,19 @@
 
                 <!-- Active Legend -->
                 <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="2,0,0,12">
-                    <Border Width="9" Height="9" CornerRadius="2.5" Background="#FF9F1A" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                    <Border Width="9" Height="9" CornerRadius="2.5" Background="{DynamicResource AmberBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
                     <TextBlock Text="ใช้งานอยู่บนเครื่องนี้" FontSize="11" Foreground="#C4C9DA" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- Action Buttons + Unsaved Warning Banner -->
                 <StackPanel Grid.Row="6">
                     <Border x:Name="PendingBanner" Visibility="Collapsed"
-                            Background="#261A09" BorderBrush="#FF9F1A" BorderThickness="1"
+                            Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}" BorderThickness="1"
                             CornerRadius="9" Padding="10,6" Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="#FFC14D" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                            <Ellipse Width="6" Height="6" Fill="{DynamicResource AmberLightBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
                             <TextBlock x:Name="TxtPendingBanner" Text="มีการตั้งค่าที่ยังไม่บันทึก (0)"
-                                       FontSize="11" FontWeight="SemiBold" Foreground="#FFC866"/>
+                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}"/>
                         </StackPanel>
                     </Border>
                     <Button x:Name="BtnApply" Content="Apply selected" Style="{StaticResource PrimaryAmberButton}"

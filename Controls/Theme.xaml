@@ -12,8 +12,15 @@
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B2B6C4"/>
     <SolidColorBrush x:Key="TextMutedBrush" Color="#6F7487"/>
+    <Color x:Key="AmberColor">#FF9F1A</Color>
+    <Color x:Key="AmberLightColor">#FFC14D</Color>
     <SolidColorBrush x:Key="AmberBrush" Color="#FF9F1A"/>
+    <SolidColorBrush x:Key="AmberLightBrush" Color="#FFC14D"/>
     <SolidColorBrush x:Key="AmberSoftBrush" Color="#26FF9F1A"/>
+    <SolidColorBrush x:Key="AmberHaloBrush" Color="#2EFF9F1A"/>
+    <SolidColorBrush x:Key="AmberTintBgBrush" Color="#22190B"/>
+    <SolidColorBrush x:Key="AmberTintBorderBrush" Color="#765016"/>
+    <SolidColorBrush x:Key="AmberSubtleBorderBrush" Color="#66FF9F1A"/>
     <SolidColorBrush x:Key="EmeraldBrush" Color="#22C55E"/>
 
     <LinearGradientBrush x:Key="AmberGradient" StartPoint="0,0" EndPoint="1,1">
@@ -26,6 +33,24 @@
         <GradientStop Color="#22190B" Offset="0"/>
         <GradientStop Color="#121218" Offset="1"/>
     </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="AmberHeroBg" StartPoint="0,0" EndPoint="1,0.4">
+        <GradientStop Color="#1B160D" Offset="0"/>
+        <GradientStop Color="#101118" Offset="0.50"/>
+        <GradientStop Color="#0D0E14" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="TopShellBg" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#16110A" Offset="0"/>
+        <GradientStop Color="#0B0C11" Offset="0.28"/>
+        <GradientStop Color="#070709" Offset="1"/>
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="SpotlightBrush">
+        <GradientStop Color="#22FF9F1A" Offset="0"/>
+        <GradientStop Color="#0CFF9F1A" Offset="0.45"/>
+        <GradientStop Color="#00FF9F1A" Offset="1"/>
+    </RadialGradientBrush>
 
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Leelawadee UI, Segoe UI, Tahoma</FontFamily>
     <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Leelawadee UI, Segoe UI, Tahoma</FontFamily>
@@ -42,12 +67,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid Background="Transparent" ClipToBounds="False">
-                        <!-- Soft amber outer halo when ON -->
-                        <Border x:Name="Glow" CornerRadius="14" Margin="-3" Opacity="0">
-                            <Border.Background>
-                                <SolidColorBrush Color="#FF9F1A" Opacity="0.18"/>
-                            </Border.Background>
-                        </Border>
+                        <!-- Soft accent outer halo when ON -->
+                        <Border x:Name="Glow" CornerRadius="14" Margin="-3" Opacity="0"
+                                Background="{DynamicResource AmberHaloBrush}"/>
                         <!-- Track -->
                         <Border x:Name="Track" CornerRadius="12" BorderThickness="1" BorderBrush="#343747">
                             <Border.Background>
@@ -114,9 +136,9 @@
                             </Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Track" Property="BorderBrush" Value="#FF9F1A"/>
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AmberBrush}"/>
                             <Setter TargetName="Glow" Property="Opacity" Value="0.65"/>
-                            <Setter TargetName="Thumb" Property="Stroke" Value="#FFC259"/>
+                            <Setter TargetName="Thumb" Property="Stroke" Value="{DynamicResource AmberLightBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -175,10 +197,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            BorderBrush="#FFC866" BorderThickness="0.8"
+                            BorderBrush="{DynamicResource AmberLightBrush}" BorderThickness="0.8"
                             CornerRadius="11" Padding="{TemplateBinding Padding}">
                         <Border.Effect>
-                            <DropShadowEffect x:Name="BtnGlow" Color="#FF9F1A" BlurRadius="14" ShadowDepth="0" Opacity="0.28"/>
+                            <DropShadowEffect x:Name="BtnGlow" Color="{DynamicResource AmberColor}" BlurRadius="14" ShadowDepth="0" Opacity="0.28"/>
                         </Border.Effect>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -257,7 +279,7 @@
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="10" Padding="{TemplateBinding Padding}">
                         <Border.Effect>
-                            <DropShadowEffect x:Name="GlassGlow" Color="#FF9F1A" BlurRadius="0" ShadowDepth="0" Opacity="0"/>
+                            <DropShadowEffect x:Name="GlassGlow" Color="{DynamicResource AmberColor}" BlurRadius="0" ShadowDepth="0" Opacity="0"/>
                         </Border.Effect>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -280,7 +302,7 @@
                         </EventTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#1E202C"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#FF9F1A"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AmberBrush}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#262835"/>
@@ -329,7 +351,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#1E202B"/>
-                            <Setter Property="Foreground" Value="#FF9F1A"/>
+                            <Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -349,6 +349,26 @@ public partial class MainWindow : Window
                 enc.Save(fs);
             });
         }
+
+        // Capture live theme switching checks (AMD Red, NVIDIA Green, Cyber Blue) without saving
+        string origTheme = AppSettingsService.CurrentTheme.Id;
+        foreach (var (tid, view) in new[] { ("amd", "home"), ("nvidia", "amd"), ("blue", "settings") })
+        {
+            Dispatcher.Invoke(() => AppSettingsService.ApplyTheme(tid, save: false, raiseEvent: true));
+            Navigate(view);
+            await Task.Delay(320);
+            Dispatcher.Invoke(() =>
+            {
+                UpdateLayout();
+                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(this);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using var fs = File.Create(System.IO.Path.Combine(outDir, $"theme_{tid}_{view}.png"));
+                enc.Save(fs);
+            });
+        }
+        Dispatcher.Invoke(() => AppSettingsService.ApplyTheme(origTheme, save: false, raiseEvent: true));
     }
 
     private void TickTelemetry()
@@ -492,8 +512,8 @@ public partial class MainWindow : Window
             ((TranslateTransform)pill.RenderTransform).BeginAnimation(
                 TranslateTransform.XProperty, new DoubleAnimation(4, TimeSpan.FromMilliseconds(130)) { EasingFunction = ease });
             pill.Background = new SolidColorBrush(Color.FromRgb(25, 27, 38));
-            pill.BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 159, 26));
-            icon.Stroke = new SolidColorBrush(Color.FromRgb(255, 184, 72));
+            pill.BorderBrush = new SolidColorBrush(Color.FromArgb(140, AppSettingsService.CurrentTheme.Main.R, AppSettingsService.CurrentTheme.Main.G, AppSettingsService.CurrentTheme.Main.B));
+            icon.Stroke = new SolidColorBrush(AppSettingsService.CurrentTheme.Light);
             label.Foreground = Brushes.White;
             indicator.Visibility = Visibility.Visible;
             indicator.Opacity = 0.55;
@@ -711,7 +731,7 @@ public partial class MainWindow : Window
     private void UpdateAdminBadgeUI(bool isAdmin)
     {
         TxtAdminStatus.Text = isAdmin ? "ADMIN  •  READY" : "USER  •  READY";
-        StatusDot.Fill = new SolidColorBrush(isAdmin ? Color.FromRgb(34, 197, 94) : Color.FromRgb(255, 159, 26));
+        StatusDot.Fill = new SolidColorBrush(isAdmin ? Color.FromRgb(34, 197, 94) : AppSettingsService.CurrentTheme.Main);
         TxtElevateHint.Visibility = isAdmin ? Visibility.Collapsed : Visibility.Visible;
         AdminBadge.ToolTip = isAdmin
             ? "กำลังทำงานด้วยสิทธิ์ Administrator"
@@ -823,13 +843,11 @@ public partial class MainWindow : Window
     private void ApplyLiveThemeAndLanguage()
     {
         var th = AppSettingsService.CurrentTheme;
-        CursorSpotlight.Fill = new RadialGradientBrush(
-            new GradientStopCollection
-            {
-                new(Color.FromArgb(0x22, th.Main.R, th.Main.G, th.Main.B), 0),
-                new(Color.FromArgb(0x0C, th.Main.R, th.Main.G, th.Main.B), 0.45),
-                new(Color.FromArgb(0x00, th.Main.R, th.Main.G, th.Main.B), 1)
-            });
+        // Update DropShadowEffect colors that don't dynamically re-bind on Color resources
+        if (LogoGlow != null) LogoGlow.Color = th.Main;
+        UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
+        _homeView.RefreshTheme();
+        _tweakView.RefreshTheme();
         _startupView.ApplyLanguage();
         _settingsView.RefreshSelectionVisuals();
         Navigate(_activeNav);

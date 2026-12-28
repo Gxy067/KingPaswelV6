@@ -11,13 +11,13 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold" Foreground="#FF9F1A" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                 <TextBlock Text="System Log" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{StaticResource DisplayFont}"/>
             </StackPanel>
             <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#171923"
                     BorderBrush="#2C3042" BorderThickness="1" CornerRadius="10" Padding="12,5">
                 <TextBlock x:Name="TxtCount" Text="0 EVENTS" FontSize="10.5" FontWeight="Bold"
-                           Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"/>
+                           Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
             </Border>
         </Grid>
 
@@ -30,9 +30,9 @@
                             <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#1A1C26" BorderThickness="1"
                                     CornerRadius="9" Padding="10,7" Margin="0,0,0,5">
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Background="#1F180B" BorderBrush="#4D3510" BorderThickness="0.8"
+                                    <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.8"
                                             CornerRadius="6" Padding="7,2" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Timestamp}" FontSize="11" Foreground="#FFC14D"
+                                        <TextBlock Text="{Binding Timestamp}" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
                                                    FontFamily="{StaticResource MonoFont}"/>
                                     </Border>
                                     <TextBlock Text="{Binding Message}" FontSize="12.5" Foreground="#E4E7F2"

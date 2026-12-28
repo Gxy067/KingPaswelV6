@@ -144,6 +144,14 @@ public partial class TweakPageView : UserControl
         RefreshStatusPanel();
     }
 
+    public void RefreshTheme()
+    {
+        if (_page == null) return;
+        RenderPage(TxtSearch.Text);
+        Gauge.InvalidateVisual();
+        RefreshStatusPanel();
+    }
+
     private void RenderPage(string query)
     {
         SectionsPanel.Children.Clear();
@@ -277,10 +285,11 @@ public partial class TweakPageView : UserControl
     private Border BuildGroupHeaderCard(TweakGroup grp, FrameworkElement body)
     {
         bool anyOn = grp.Items.Any(i => i.IsAppliedOnMachine);
+        var th = AppSettingsService.CurrentTheme;
         var border = new Border
         {
             Background = new SolidColorBrush(Color.FromRgb(18, 20, 28)),
-            BorderBrush = new SolidColorBrush(anyOn ? Color.FromRgb(74, 58, 28) : Color.FromRgb(42, 45, 62)),
+            BorderBrush = new SolidColorBrush(anyOn ? th.BorderTint : Color.FromRgb(42, 45, 62)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(13, 10, 13, 10),
@@ -303,7 +312,7 @@ public partial class TweakPageView : UserControl
             Child = new Path
             {
                 Data = Geometry.Parse(string.IsNullOrEmpty(grp.IconGeometry) ? "M13 2L3 14h7l-1 8 10-12h-7l1-8z" : grp.IconGeometry),
-                Stroke = anyOn ? new SolidColorBrush(Color.FromRgb(10, 10, 12)) : new SolidColorBrush(Color.FromRgb(255, 180, 70)),
+                Stroke = anyOn ? new SolidColorBrush(Color.FromRgb(10, 10, 12)) : new SolidColorBrush(th.Light),
                 StrokeThickness = 1.7,
                 Width = 17,
                 Height = 17,
@@ -328,14 +337,14 @@ public partial class TweakPageView : UserControl
             Text = grp.CountText,
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(255, 193, 77)),
+            Foreground = new SolidColorBrush(th.Light),
             FontFamily = (FontFamily)FindResource("MonoFont"),
             VerticalAlignment = VerticalAlignment.Center
         };
         var countBadge = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(30, 24, 14)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(78, 56, 20)),
+            Background = new SolidColorBrush(th.CardTint),
+            BorderBrush = new SolidColorBrush(th.BorderTint),
             BorderThickness = new Thickness(0.8),
             CornerRadius = new CornerRadius(7),
             Padding = new Thickness(8, 2.5, 8, 2.5),
@@ -371,7 +380,7 @@ public partial class TweakPageView : UserControl
 
         border.Child = grid;
         HoverFx.AttachDynamicCard(border, () => grp.Items.Any(i => i.IsAppliedOnMachine)
-            ? Color.FromRgb(74, 58, 28)
+            ? AppSettingsService.CurrentTheme.BorderTint
             : Color.FromRgb(42, 45, 62));
         border.MouseLeftButtonUp += (_, _) =>
         {
@@ -530,7 +539,7 @@ public partial class TweakPageView : UserControl
             Child = new Path
             {
                 Data = Geometry.Parse(item.IconGeometry ?? "M3 7h18v10H3z"),
-                Stroke = item.IsAppliedOnMachine ? new SolidColorBrush(Color.FromRgb(10, 10, 12)) : new SolidColorBrush(Color.FromRgb(255, 180, 70)),
+                Stroke = item.IsAppliedOnMachine ? new SolidColorBrush(Color.FromRgb(10, 10, 12)) : new SolidColorBrush(AppSettingsService.CurrentTheme.Light),
                 StrokeThickness = 1.6,
                 Width = 18,
                 Height = 18,
@@ -673,7 +682,7 @@ public partial class TweakPageView : UserControl
                 Text = sec.StatusCountText,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(255, 193, 77)),
+                Foreground = new SolidColorBrush(AppSettingsService.CurrentTheme.Light),
                 FontFamily = (FontFamily)FindResource("MonoFont"),
                 HorizontalAlignment = HorizontalAlignment.Right
             });
