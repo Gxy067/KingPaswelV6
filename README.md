@@ -1,0 +1,38 @@
+# KingPaswel v2.0
+
+โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
+
+## ดาวน์โหลด (Releases)
+ไปที่แท็บ **Releases** ทางด้านขวาของ GitHub แล้วเลือกดาวน์โหลดไฟล์ที่ต้องการ:
+- **`KingPaswel-win-x64-standalone.exe`** — ไฟล์เดียวเปิดใช้งานได้ทันที (ไม่ต้องติดตั้ง .NET เพิ่ม)
+- **`KingPaswel-win-x64.exe`** — ไฟล์ขนาดเล็ก ~0.44 MB (ต้องมี .NET 8 Desktop Runtime บนเครื่อง)
+- **`SHA256SUMS.txt`** — ค่าเช็กซัมสำหรับตรวจสอบความสมบูรณ์ของไฟล์
+
+> แนะนำให้คลิกขวาแล้วเลือก **Run as Administrator** เมื่อต้องการกด `Apply selected` สำหรับการตั้งค่าระดับ `HKLM`, `powercfg`, `netsh`, และ `bcdedit`
+
+## ฟีเจอร์หลัก
+- **Dashboard** — มอนิเตอร์ `CPU`, `RAM`, `GPU`, `STORAGE`, `NETWORK` แบบเรียลไทม์, เกจเรดาร์ 4 ส่วน, กราฟ 60 วินาที, รายการโปรเซสที่ใช้ CPU สูงสุด และปุ่ม **`QUICK BOOST`** คืนแรมทันที
+- **CPU / Mouse & Keyboard / Network / Net Tweak / Windows** — สวิตช์เปิด-ปิดจริง, ช่องค้นหา, `Select all` / `Clear all`, กล่อง `INSPECTOR` แสดงรายละเอียด, ตัวเลือก `Create restore point` และ `Restore defaults`
+- **NVIDIA** — สลับโปรไฟล์ `KINGPASWEL D/E rBAR1–2`
+- **AMD Radeon** — ตรวจจับ Slot รีจิสทรีการ์ดจอ AMD อัตโนมัติ, โปรไฟล์ `Esports` / `Balanced`, `ULPS`, `Deep Sleep`, `Anti-Lag`, `ShaderCache`, `MPO Fix`, `HAGS`, `TdrDelay`
+- **Power Plan** — สลับแผนพลังงาน `KINGPASWEL` / `KINGPASWEL Low`
+- **Timer Resolution** — เรียก `NtSetTimerResolution` ปรับเป็น `0.5 ms` ได้จริงขณะเปิดโปรแกรม
+- **Cleanup & Memory** — สแกนและล้างไฟล์ขยะ 7 หมวด (Temp, Crash dumps, Windows Logs, Thumbnail cache, Recycle Bin, Game/AMD Shader Cache, Browser Cache) + ปุ่มคืนแรม
+- **System Log** — บันทึกประวัติการทำงานทั้งหมดพร้อมเวลา
+- **Interactive UI** — แสงสปอตไลต์ตามเมาส์, เอฟเฟกต์ Hover Lift & Glow ทุกการ์ด และเสียงคลิกนุ่ม ๆ เปิด/ปิดได้จากปุ่มลำโพงมุมขวาบน
+
+## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
+มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)
+
+1. **แบบ Push Tag (อัตโนมัติ):**
+   ```powershell
+   git tag v2.0.0
+   git push origin v2.0.0
+   ```
+2. **แบบกดรันเองในเว็บ GitHub:**
+   ไปที่แท็บ **Actions** → เลือก **`Build & Release KingPaswel`** → กด **Run workflow** → ใส่เลขเวอร์ชันเช่น `v2.0.0`
+
+## คอมไพล์จากซอร์สโค้ด
+```powershell
+dotnet publish KingPaswel.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+```

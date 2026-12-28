@@ -1,0 +1,103 @@
+name: Build & Release KingPaswel
+
+on:
+  push:
+    branches: [ main, master ]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v2.0.0)'
+        required: true
+        default: 'v2.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore KingPaswel.csproj
+
+      - name: Build Release
+        run: dotnet build KingPaswel.csproj -c Release --no-restore
+
+      - name: Publish Lite (requires .NET 8 Desktop Runtime)
+        run: >
+          dotnet publish KingPaswel.csproj
+          -c Release
+          -r win-x64
+          --self-contained false
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o dist/lite
+          --no-restore
+
+      - name: Publish Standalone (all-in-one, no .NET required)
+        run: >
+          dotnet publish KingPaswel.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o dist/standalone
+          --no-restore
+
+      - name: Prepare Release assets & SHA256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release_assets | Out-Null
+          Copy-Item "dist/lite/KingPaswel.exe" "release_assets/KingPaswel-win-x64.exe" -Force
+          Copy-Item "dist/standalone/KingPaswel.exe" "release_assets/KingPaswel-win-x64-standalone.exe" -Force
+          Get-FileHash "release_assets/*.exe" -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))"
+          } | Set-Content "release_assets/SHA256SUMS.txt" -Encoding UTF8
+          Get-ChildItem release_assets
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KingPaswel-win-x64
+          path: release_assets/*
+
+      - name: Determine release tag
+        id: meta
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: KingPaswel ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            release_assets/KingPaswel-win-x64.exe
+            release_assets/KingPaswel-win-x64-standalone.exe
+            release_assets/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

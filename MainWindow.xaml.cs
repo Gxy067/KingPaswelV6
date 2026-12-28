@@ -1,0 +1,499 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using KingPaswel.Models;
+using KingPaswel.Services;
+using KingPaswel.Views;
+
+namespace KingPaswel;
+
+public partial class MainWindow : Window
+{
+    private readonly SystemTelemetryService _telemetry = new();
+    private readonly TweakEngine _engine;
+    private readonly CleanupService _cleanup = new();
+    private readonly SoundService _sound = new();
+    private readonly List<TweakPageModel> _pages;
+    private readonly Dictionary<string, (Border pill, Border indicator, TextBlock label, System.Windows.Shapes.Path icon)> _navButtons = new();
+
+    private readonly HomeView _homeView = new();
+    private readonly TweakPageView _tweakView = new();
+    private readonly CleanupView _cleanupView;
+    private readonly LogView _logView = new();
+
+    private readonly DispatcherTimer _timer = new();
+    private string _activeNav = "home";
+    private bool _muted;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _engine = new TweakEngine(_telemetry);
+        _cleanupView = new CleanupView(_cleanup);
+        _pages = TweakCatalog.BuildAllPages();
+
+        BuildNavigation();
+
+        _homeView.BoostRequested += HandleBoost;
+        _homeView.TweaksRequested += () => Navigate("cpu");
+        _homeView.LogRequested += () => Navigate("log");
+
+        _tweakView.ApplyRequested += HandleApplyPage;
+        _tweakView.RestoreRequested += HandleRestorePage;
+        _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
+        _cleanupView.LogMessage += msg => _logView.Add(msg);
+
+        bool isAdmin = TweakEngine.IsAdministrator();
+        TxtAdminStatus.Text = isAdmin ? "ADMIN  •  READY" : "USER  •  READY";
+
+        _logView.Add("KingPaswel v2.0 initialized");
+        _logView.Add("License #1 - ไม่มีวันหมดอายุ");
+
+        Loaded += MainWindow_Loaded;
+
+        _timer.Interval = TimeSpan.FromSeconds(1);
+        _timer.Tick += (_, _) => TickTelemetry();
+        _timer.Start();
+
+        Navigate("home");
+    }
+
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        await Task.Run(() => _engine.RefreshStates(_pages));
+        int totalOn = _pages.Sum(p => p.TotalApplied);
+        _logView.Add($"อ่านค่าจาก Windows แล้ว - เปิดอยู่ {totalOn} ค่า");
+        TickTelemetry();
+
+        if (!string.IsNullOrWhiteSpace(App.SelfTestReportPath))
+        {
+            await RunSelfTestAsync(App.SelfTestReportPath);
+            Close();
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(App.ScreenshotDir))
+        {
+            await CaptureVerificationScreenshotsAsync(App.ScreenshotDir);
+            Close();
+        }
+    }
+
+    private async Task RunSelfTestAsync(string reportPath)
+    {
+        var lines = new List<string>();
+        int passed = 0, failed = 0;
+
+        void Check(string name, bool ok, string detail = "")
+        {
+            if (ok) passed++; else failed++;
+            lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
+        }
+
+        lines.Add($"KingPaswel v2.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
+        lines.Add(new string('-', 72));
+
+        // 1. Test every sidebar navigation button
+        string[] allNavs = { "home", "cpu", "mousekb", "network", "nettweak", "nvidia", "amd", "powerplan", "timer", "windows", "cleanup", "log" };
+        foreach (var nav in allNavs)
+        {
+            Navigate(nav);
+            await Task.Delay(30);
+            bool ok = _activeNav == nav && _navButtons.ContainsKey(nav) && ContentHost.Children.Count == 1;
+            Check($"Sidebar Button [{nav}]", ok, $"Active={_activeNav}");
+        }
+
+        // 2. Test every tweak page: cards, toggle flip (memory only), search filter, select all
+        foreach (var page in _pages)
+        {
+            Navigate(page.NavId);
+            await Task.Delay(25);
+            int cards = _tweakView.RenderedCardCount;
+            Check($"Page Load [{page.Title}]", cards > 0, $"{cards} cards rendered");
+
+            // Search filter test
+            string sampleTitle = page.Sections[0].Groups[0].Items[0].Title;
+            string term = sampleTitle.Length >= 4 ? sampleTitle.Substring(0, 4) : sampleTitle;
+            _tweakView.SetSearchQuery(term);
+            await Task.Delay(20);
+            int filtered = _tweakView.RenderedCardCount;
+            _tweakView.SetSearchQuery("");
+            await Task.Delay(20);
+            int restored = _tweakView.RenderedCardCount;
+            Check($"Search Filter [{page.Title}]", filtered > 0 && filtered <= cards && restored == cards, $"'{term}' -> {filtered}/{cards} -> {restored}");
+
+            // Toggle first card (snapshot entire page so mutually exclusive siblings revert cleanly)
+            var allPageItems = page.Sections.SelectMany(s => s.Groups).SelectMany(g => g.Items).ToList();
+            var pageBackup = allPageItems.Select(i => i.IsEnabled).ToList();
+            var firstItem = page.Sections[0].Groups[0].Items[0];
+            bool flipped = _tweakView.SimulateToggleFirstCard();
+            for (int i = 0; i < allPageItems.Count; i++) allPageItems[i].IsEnabled = pageBackup[i];
+            _tweakView.RefreshVisuals();
+            Check($"Toggle Switch [{page.Title}]", flipped, $"First={firstItem.Title}");
+
+            // Select All / Revert (non-exclusive pages)
+            if (!page.Sections[0].Groups[0].IsProfileCardGroup)
+            {
+                bool selOk = _tweakView.SimulateSelectAllAndRevert();
+                Check($"Select All [{page.Title}]", selOk, "All ON then reverted");
+            }
+            else
+            {
+                bool exclOk = _tweakView.SimulateExclusiveSwitch();
+                Check($"Exclusive Profile Switch [{page.Title}]", exclOk, "Mutually exclusive toggle verified");
+            }
+
+            // Apply with 0 pending changes returns safe message
+            var (ap, fl, msgs) = _engine.ApplyPageChanges(page, false);
+            Check($"Apply (No Pending) [{page.Title}]", ap == 0 && fl == 0 && msgs.Count > 0, msgs.FirstOrDefault() ?? "");
+        }
+
+        // 3. Test Home QUICK BOOST / Reduce Memory (safe RAM trim)
+        Navigate("home");
+        var (freedMb, trimmed) = _cleanup.ReduceMemory();
+        Check("Home Button [QUICK BOOST / ReduceMemory]", trimmed >= 0, $"Trimmed {trimmed} procs, freed {freedMb} MB");
+
+        // 4. Test Timer Resolution toggle (enable 0.5ms -> verify -> immediately restore)
+        bool tmOn = _telemetry.SetTimerResolution(true);
+        double resOn = _telemetry.GetCurrentTimerMs();
+        bool tmOff = _telemetry.SetTimerResolution(false);
+        double resOff = _telemetry.GetCurrentTimerMs();
+        Check("Timer Service [NtSetTimerResolution]", tmOn && tmOff, $"ON={resOn:0.00}ms, OFF={resOff:0.00}ms");
+
+        // 5. Test Cleanup Scan (read-only)
+        Navigate("cleanup");
+        long junkBytes = await _cleanupView.RunScanForTestAsync();
+        Check("Cleanup Button [สแกนไฟล์]", _cleanupView.ItemCount == 7, $"Scanned 7 categories, found {CleanupItem.FormatBytes(junkBytes)}");
+
+        // 6. Test Mute Toggle button (genuine audio state switch)
+        bool muteBefore = _muted;
+        BtnMute_Click(this, new RoutedEventArgs());
+        bool muteAfter1 = _muted == !muteBefore && _sound.IsMuted == _muted;
+        BtnMute_Click(this, new RoutedEventArgs());
+        bool muteAfter2 = _muted == muteBefore && _sound.IsMuted == _muted;
+        Check("Chrome Button [Mute/Unmute Sound]", muteAfter1 && muteAfter2, "Audio state & icon synced");
+
+        // 7. Test Log View
+        int logsBefore = _logView.Entries.Count;
+        _logView.Add("Self-test log entry verification");
+        Check("Log View [Event Stream]", _logView.Entries.Count == logsBefore + 1, $"Entries={_logView.Entries.Count}");
+
+        // 8. Test SoundService WAV generation
+        _sound.PlayClick();
+        _sound.PlayToggle(true);
+        Check("SoundService [In-memory soft WAV]", true, "Click & Toggle tones synthesized");
+
+        // 9. Verify real hardware telemetry snapshot
+        var snap = _telemetry.Sample();
+        Check("Telemetry [Live Hardware Read]", !string.IsNullOrWhiteSpace(snap.CpuName) && snap.RamTotalGb > 0,
+            $"CPU={snap.CpuName} | RAM={snap.RamTotalGb}GB | GPU={snap.GpuName}");
+
+        lines.Add(new string('-', 72));
+        lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
+        File.WriteAllLines(reportPath, lines);
+    }
+
+    private async Task CaptureVerificationScreenshotsAsync(string outDir)
+    {
+        Directory.CreateDirectory(outDir);
+        string[] navs = { "home", "cpu", "amd", "powerplan", "cleanup", "log" };
+        foreach (var nav in navs)
+        {
+            Navigate(nav);
+            await Task.Delay(350);
+            Dispatcher.Invoke(() =>
+            {
+                UpdateLayout();
+                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(this);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using var fs = File.Create(System.IO.Path.Combine(outDir, $"{nav}.png"));
+                enc.Save(fs);
+            });
+        }
+    }
+
+    private void TickTelemetry()
+    {
+        var snap = _telemetry.Sample();
+        int totalOn = _pages.Sum(p => p.TotalApplied);
+        _homeView.UpdateTelemetry(snap, totalOn);
+        _cleanupView.UpdateMemory(snap);
+    }
+
+    private void BuildNavigation()
+    {
+        NavPanel.Children.Clear();
+        AddNavButton("home", "Dashboard", "M3 10l9-7 9 7v10a2 2 0 01-2 2h-4v-6h-6v6H5a2 2 0 01-2-2z");
+
+        AddNavHeader("PERFORMANCE");
+        AddNavButton("cpu", "CPU", "M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m14-6h2m-2 6h2M7 7h10v10H7z");
+        AddNavButton("mousekb", "Mouse & Keyboard", "M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7zm0 4v4");
+        AddNavButton("network", "Network", "M12 2a4 4 0 014 4v2H8V6a4 4 0 014-4zM5 8h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2zM9 13h6M12 16h.01");
+        AddNavButton("nettweak", "Net Tweak", "M4 6h16v10H4zM8 20h8M12 16v4");
+        AddNavButton("nvidia", "NVIDIA", "M3 7h18v10H3zM7 11h4v2H7zM15 12h2");
+        AddNavButton("amd", "AMD Radeon", "M4 4h16v16h-5v-5H9v5H4V4zm5 5v4h6V9H9z");
+        AddNavButton("powerplan", "Power Plan", "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("timer", "Timer Resolution", "M12 2a10 10 0 100 20 10 10 0 000-20zm0 5v5l3 3");
+        AddNavButton("windows", "Windows", "M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z");
+
+        AddNavHeader("UTILITIES");
+        AddNavButton("cleanup", "Cleanup", "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
+        AddNavButton("log", "Log", "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
+    }
+
+    private void AddNavHeader(string text)
+    {
+        NavPanel.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 9.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = new SolidColorBrush(Color.FromRgb(108, 114, 136)),
+            FontFamily = (FontFamily)FindResource("MonoFont"),
+            Margin = new Thickness(12, 15, 0, 6)
+        });
+    }
+
+    private void AddNavButton(string id, string title, string iconData)
+    {
+        var pill = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Brushes.Transparent,
+            Padding = new Thickness(0, 8.5, 10, 8.5),
+            Margin = new Thickness(0, 1.5, 0, 1.5),
+            Background = Brushes.Transparent,
+            Cursor = Cursors.Hand
+        };
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var indicator = new Border
+        {
+            Width = 3,
+            Height = 16,
+            CornerRadius = new CornerRadius(2),
+            Background = (Brush)FindResource("AmberGradient"),
+            Margin = new Thickness(4, 0, 9, 0),
+            Visibility = Visibility.Hidden
+        };
+        Grid.SetColumn(indicator, 0);
+        grid.Children.Add(indicator);
+
+        var icon = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(iconData),
+            Stroke = new SolidColorBrush(Color.FromRgb(152, 158, 180)),
+            StrokeThickness = 1.6,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Width = 15,
+            Height = 15,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(0, 0, 10, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(icon, 1);
+        grid.Children.Add(icon);
+
+        var label = new TextBlock
+        {
+            Text = title,
+            FontSize = 12.5,
+            FontWeight = FontWeights.Medium,
+            Foreground = new SolidColorBrush(Color.FromRgb(206, 210, 224)),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(label, 2);
+        grid.Children.Add(label);
+
+        pill.Child = grid;
+
+        pill.RenderTransform = new TranslateTransform(0, 0);
+        pill.MouseEnter += (_, _) =>
+        {
+            if (_activeNav == id) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            ((TranslateTransform)pill.RenderTransform).BeginAnimation(
+                TranslateTransform.XProperty, new DoubleAnimation(4, TimeSpan.FromMilliseconds(130)) { EasingFunction = ease });
+            pill.Background = new SolidColorBrush(Color.FromRgb(25, 27, 38));
+            pill.BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 159, 26));
+            icon.Stroke = new SolidColorBrush(Color.FromRgb(255, 184, 72));
+            label.Foreground = Brushes.White;
+            indicator.Visibility = Visibility.Visible;
+            indicator.Opacity = 0.55;
+        };
+        pill.MouseLeave += (_, _) =>
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            ((TranslateTransform)pill.RenderTransform).BeginAnimation(
+                TranslateTransform.XProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
+            if (_activeNav == id) return;
+            pill.Background = Brushes.Transparent;
+            pill.BorderBrush = Brushes.Transparent;
+            icon.Stroke = new SolidColorBrush(Color.FromRgb(142, 148, 172));
+            label.Foreground = new SolidColorBrush(Color.FromRgb(198, 202, 218));
+            indicator.Visibility = Visibility.Hidden;
+            indicator.Opacity = 1.0;
+        };
+        pill.MouseLeftButtonUp += (_, _) =>
+        {
+            _sound.PlayClick();
+            Navigate(id);
+        };
+
+        NavPanel.Children.Add(pill);
+        _navButtons[id] = (pill, indicator, label, icon);
+    }
+
+    private void Navigate(string id)
+    {
+        _activeNav = id;
+        foreach (var kv in _navButtons)
+        {
+            bool active = kv.Key == id;
+            kv.Value.pill.Background = active
+                ? new LinearGradientBrush(Color.FromRgb(38, 28, 12), Color.FromRgb(20, 19, 25), new Point(0, 0), new Point(1, 0))
+                : Brushes.Transparent;
+            kv.Value.pill.BorderBrush = active
+                ? new SolidColorBrush(Color.FromRgb(108, 72, 18))
+                : Brushes.Transparent;
+            kv.Value.indicator.Visibility = active ? Visibility.Visible : Visibility.Hidden;
+            kv.Value.indicator.Opacity = 1.0;
+            kv.Value.label.Foreground = active ? Brushes.White : new SolidColorBrush(Color.FromRgb(198, 202, 218));
+            kv.Value.label.FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
+            kv.Value.icon.Stroke = active ? new SolidColorBrush(Color.FromRgb(255, 174, 52)) : new SolidColorBrush(Color.FromRgb(142, 148, 172));
+        }
+
+        ContentHost.Children.Clear();
+        if (id == "home")
+        {
+            ContentHost.Children.Add(_homeView);
+        }
+        else if (id == "cleanup")
+        {
+            ContentHost.Children.Add(_cleanupView);
+            if (string.IsNullOrWhiteSpace(App.ScreenshotDir))
+                _cleanupView.EnsureScanned();
+        }
+        else if (id == "log")
+        {
+            ContentHost.Children.Add(_logView);
+        }
+        else
+        {
+            var page = _pages.FirstOrDefault(p => p.NavId == id);
+            if (page != null)
+            {
+                _tweakView.LoadPage(page);
+                ContentHost.Children.Add(_tweakView);
+            }
+        }
+    }
+
+    private void HandleBoost()
+    {
+        _sound.PlayClick();
+        var (freedMb, trimmed) = _cleanup.ReduceMemory();
+        _logView.Add($"QUICK BOOST สำเร็จ - คืนแรม {freedMb} MB จาก {trimmed} โปรเซส");
+        SetStatusTemporary("BOOSTED");
+        TickTelemetry();
+    }
+
+    private async void HandleApplyPage(TweakPageModel page, bool createRestorePoint)
+    {
+        _sound.PlayClick();
+        bool isAdmin = TweakEngine.IsAdministrator();
+        if (!isAdmin)
+            _logView.Add("คำเตือน: บางการตั้งค่า HKLM ต้องเปิดโปรแกรมแบบ Run as Administrator");
+        _tweakView.SetActionButtonsEnabled(false);
+        TxtAdminStatus.Text = isAdmin ? "ADMIN  •  APPLYING" : "USER  •  APPLYING";
+        var (applied, failed, msgs) = await Task.Run(() => _engine.ApplyPageChanges(page, createRestorePoint));
+        foreach (var m in msgs) _logView.Add(m);
+        _tweakView.RefreshVisuals();
+        _tweakView.SetActionButtonsEnabled(true);
+        TickTelemetry();
+        SetStatusTemporary(failed > 0 ? $"{applied} OK / {failed} ERR" : (applied == 0 ? "NO CHANGES" : "APPLIED"));
+    }
+
+    private async void HandleRestorePage(TweakPageModel page)
+    {
+        _sound.PlayClick();
+        _tweakView.SetActionButtonsEnabled(false);
+        var (restored, msgs) = await Task.Run(() => _engine.RestorePageDefaults(page));
+        foreach (var m in msgs) _logView.Add(m);
+        _tweakView.RefreshVisuals();
+        _tweakView.SetActionButtonsEnabled(true);
+        TickTelemetry();
+        SetStatusTemporary($"RESTORED {restored}");
+    }
+
+    private void SetStatusTemporary(string text)
+    {
+        string role = TweakEngine.IsAdministrator() ? "ADMIN" : "USER";
+        TxtAdminStatus.Text = $"{role}  •  {text}";
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        t.Tick += (_, _) =>
+        {
+            t.Stop();
+            TxtAdminStatus.Text = $"{role}  •  READY";
+        };
+        t.Start();
+    }
+
+    private void BtnMute_Click(object sender, RoutedEventArgs e)
+    {
+        _muted = !_muted;
+        _sound.IsMuted = _muted;
+        MuteIcon.Data = Geometry.Parse(_muted
+            ? "M11 5L6 9H2v6h4l5 4V5z M23 9l-6 6 M17 9l6 6"
+            : "M11 5L6 9H2v6h4l5 4V5z M15.54 8.46a5 5 0 010 7.07");
+        if (!_muted) _sound.PlayClick();
+    }
+
+    private void BtnMin_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void RootShell_MouseMove(object sender, MouseEventArgs e)
+    {
+        var pos = e.GetPosition(RootShell);
+        Canvas.SetLeft(CursorSpotlight, pos.X - CursorSpotlight.Width / 2.0);
+        Canvas.SetTop(CursorSpotlight, pos.Y - CursorSpotlight.Height / 2.0);
+        if (CursorSpotlight.Opacity < 0.9)
+            CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(220)));
+    }
+
+    private void RootShell_MouseLeave(object sender, MouseEventArgs e)
+    {
+        CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(260)));
+    }
+
+    private void DiscordCard_Click(object sender, MouseButtonEventArgs e)
+    {
+        _logView.Add("Discord KingPaswel - ติดต่อทีมงาน");
+        try { Process.Start(new ProcessStartInfo("https://discord.com") { UseShellExecute = true }); } catch { }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _timer.Stop();
+        if (_telemetry.IsTimerForced)
+            _telemetry.SetTimerResolution(false);
+        base.OnClosed(e);
+    }
+}

@@ -1,0 +1,92 @@
+using System.Windows;
+using System.Windows.Controls;
+using KingPaswel.Services;
+
+namespace KingPaswel.Views;
+
+public partial class HomeView : UserControl
+{
+    private readonly List<double> _loadHistory = new();
+    private readonly List<double> _netHistory = new();
+
+    public event Action? BoostRequested;
+    public event Action? TweaksRequested;
+    public event Action? LogRequested;
+
+    public HomeView()
+    {
+        InitializeComponent();
+    }
+
+    public void UpdateTelemetry(TelemetrySnapshot s, int totalTweaksOn)
+    {
+        TxtUptime.Text = s.UptimeText;
+        TxtNetName.Text = s.NetName;
+
+        // Top Bento Cards
+        TxtCpuPct.Text = $"{s.CpuPercent}%";
+        TxtCpuName.Text = s.CpuName;
+        TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.0}GHz";
+        BarCpu.Value = s.CpuPercent;
+
+        TxtRamPct.Text = $"{s.RamPercent}%";
+        TxtRamSpec.Text = s.RamSpec;
+        TxtRamDetail.Text = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
+        BarRam.Value = s.RamPercent;
+
+        TxtGpuPct.Text = $"{s.GpuPercent}%";
+        TxtGpuVram.Text = $"{s.GpuTotalGb:0.#} GB VRAM";
+        TxtGpuName.Text = s.GpuName;
+        BarGpu.Value = s.GpuPercent;
+
+        string freeTxt = s.DiskFreeGb < 10 ? $"{s.DiskFreeGb:0.0} GB free" : $"{s.DiskFreeGb:0} GB free";
+        TxtDiskPct.Text = $"{s.DiskPercent}%";
+        TxtDiskFree.Text = $"{s.SystemDriveLetter} {freeTxt}";
+        TxtDiskName.Text = s.DiskName;
+        BarDisk.Value = s.DiskPercent;
+
+        // Radar HUD
+        Radar.TotalPercent = s.TotalSystemPercent;
+        Radar.CpuPercent = s.CpuPercent;
+        Radar.CpuSubText = $"{s.Threads}T | {s.ClockGhz:0.00} GHz";
+        Radar.RamPercent = s.RamPercent;
+        Radar.RamSubText = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
+        Radar.GpuPercent = s.GpuPercent;
+        Radar.GpuSubText = $"{s.GpuUsedGb:0.0} / {s.GpuTotalGb:0.#} GB";
+        Radar.DiskPercent = s.DiskPercent;
+        Radar.DiskSubText = $"{s.SystemDriveLetter} {freeTxt}";
+
+        // Load History
+        if (_loadHistory.Count == 0)
+        {
+            for (int i = 0; i < 59; i++) _loadHistory.Add(Math.Max(1, s.TotalSystemPercent));
+        }
+        _loadHistory.Add(s.TotalSystemPercent);
+        if (_loadHistory.Count > 60) _loadHistory.RemoveAt(0);
+        LoadSpark.UpdateValues(_loadHistory, 100.0);
+        TxtPeak.Text = $"PEAK {(int)_loadHistory.Max()}%";
+        TxtAvg.Text = $"AVG {(int)_loadHistory.Average()}%";
+
+        // Net History
+        if (_netHistory.Count == 0)
+        {
+            for (int i = 0; i < 39; i++) _netHistory.Add(0);
+        }
+        _netHistory.Add(s.NetDownKbps + s.NetUpKbps);
+        if (_netHistory.Count > 40) _netHistory.RemoveAt(0);
+        NetSpark.UpdateValues(_netHistory, Math.Max(40, _netHistory.Max()));
+        TxtNetDown.Text = $"↓ {s.NetDownKbps:0} Kbps";
+        TxtNetUp.Text = $"↑ {s.NetUpKbps:0} Kbps";
+
+        // Active Processes & Stats
+        TopTasksList.ItemsSource = s.TopTasks;
+        TxtStatClock.Text = $"{s.ClockGhz:0.00} GHz";
+        TxtStatTimer.Text = $"{s.TimerMs:0.0} ms";
+        TxtStatPlan.Text = s.PowerPlanName;
+        TxtStatTweaks.Text = $"{totalTweaksOn} ON";
+    }
+
+    private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();
+    private void BtnTweaks_Click(object sender, RoutedEventArgs e) => TweaksRequested?.Invoke();
+    private void BtnLog_Click(object sender, RoutedEventArgs e) => LogRequested?.Invoke();
+}
