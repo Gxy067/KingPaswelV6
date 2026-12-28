@@ -12,6 +12,9 @@ public partial class HomeView : UserControl
     public event Action? BoostRequested;
     public event Action? TweaksRequested;
     public event Action? LogRequested;
+    public event Action<string>? ProfileRequested;
+    public event Action<bool>? AutoBoostToggled;
+    public event Action? BoostGameRequested;
 
     public HomeView()
     {
@@ -88,7 +91,21 @@ public partial class HomeView : UserControl
         TxtStatTweaks.Text = $"{totalTweaksOn} ON";
     }
 
+    public void UpdateGameStatus(string text, bool active)
+    {
+        TxtGameStatus.Text = text;
+        TxtGameStatus.Foreground = new System.Windows.Media.SolidColorBrush(
+            active ? System.Windows.Media.Color.FromRgb(74, 222, 128) : System.Windows.Media.Color.FromRgb(164, 170, 191));
+    }
+
+    public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;
+
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();
     private void BtnTweaks_Click(object sender, RoutedEventArgs e) => TweaksRequested?.Invoke();
     private void BtnLog_Click(object sender, RoutedEventArgs e) => LogRequested?.Invoke();
+    private void BtnProfEsports_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("esports");
+    private void BtnProfBalanced_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("balanced");
+    private void BtnProfReset_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("reset");
+    private void TglAutoBoost_Click(object sender, RoutedEventArgs e) => AutoBoostToggled?.Invoke(TglAutoBoost.IsChecked == true);
+    private void BtnBoostGame_Click(object sender, RoutedEventArgs e) => BoostGameRequested?.Invoke();
 }

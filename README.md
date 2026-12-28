@@ -1,4 +1,4 @@
-# KingPaswel v2.1
+# KingPaswel v2.2
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -24,6 +24,10 @@
 - **Apply Counter & Warning Banner** — แสดงจำนวนรายการที่ยังไม่บันทึกทั้งบนปุ่ม `Apply selected (N)` และแถบเตือนสีทองอำพัน
 - **Real-Time GPU Telemetry** — อ่าน `% GPU` และ `VRAM` จริงผ่าน Windows PDH GPU Engine Counter (รองรับ AMD, Intel, NVIDIA และอุณหภูมิผ่าน `nvidia-smi` หากมี)
 - **In-App Auto Updater** — ปุ่ม `CHECK UPDATE` มุมขวาบน เชื่อมต่อ GitHub Releases (`Gxy067/KingPaswelV6`) เช็กและดาวน์โหลดเวอร์ชันใหม่ได้ในตัว
+- **One-Click Profiles** — ปุ่มโหมดสำเร็จรูป `ESPORTS` / `BALANCED` / `SAFE RESET` บนหน้า `Dashboard` รวมค่า CPU + Power + Timer + GPU + Network ไว้คลิกเดียว
+- **DNS Switcher & Ping Tester** — ในหน้า `Network` สลับ DNS ไว (`Cloudflare 1.1.1.1`, `Google 8.8.8.8`, `Quad9 9.9.9.9`, `DHCP`), วัด `Ping` / `Jitter` / `Loss%` และกด `Flush DNS`
+- **System Tray Background Mode** — ย่อลงถาดระบบคงค่า `Timer Resolution 0.5 ms` ทำงานเบื้องหลังตอนเล่นเกมได้ พร้อมเมนูคลิกขวา `Open` / `Boost RAM` / `Timer 0.5 ms` / `Auto Game Booster` / `Exit`
+- **Game Process Booster** — ตรวจจับ FiveM, Valorant, CS2, GTA V, PUBG, Apex ฯลฯ ตั้ง `High Priority` + Auto RAM Trim อัตโนมัติตอนเข้าเกม
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

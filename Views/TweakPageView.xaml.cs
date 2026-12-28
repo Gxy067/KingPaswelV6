@@ -6,23 +6,27 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using KingPaswel.Controls;
 using KingPaswel.Models;
+using KingPaswel.Services;
 
 namespace KingPaswel.Views;
 
 public partial class TweakPageView : UserControl
 {
     private TweakPageModel? _page;
+    private readonly DnsService _dns = new();
     private readonly List<(TweakItem item, Border card, Border bar, ToggleButton toggle)> _cardRefs = new();
     private readonly List<(TweakGroup grp, TextBlock countText, ToggleButton master)> _groupRefs = new();
 
     public event Action<TweakPageModel, bool>? ApplyRequested;
     public event Action<TweakPageModel>? RestoreRequested;
     public event Action<bool>? ToggleClicked;
+    public event Action<string>? LogRequested;
 
     public int RenderedCardCount => _cardRefs.Count;
     public int RenderedGroupCount => _groupRefs.Count;
     public string ApplyButtonText => BtnApply.Content?.ToString() ?? "";
     public bool IsPendingBannerVisible => PendingBanner.Visibility == Visibility.Visible;
+    public bool IsDnsPanelVisible => DnsPanel.Visibility == Visibility.Visible;
     public void SetSearchQuery(string q) => TxtSearch.Text = q;
     public void SetActionButtonsEnabled(bool enabled)
     {
@@ -77,9 +81,48 @@ public partial class TweakPageView : UserControl
         TxtSearch.Text = "";
         TxtInspectDesc.Text = "ชี้ที่การตั้งค่าเพื่อดูรายละเอียด";
         TxtInspectDetail.Text = "";
+        DnsPanel.Visibility = page.NavId == "network" ? Visibility.Visible : Visibility.Collapsed;
+        if (page.NavId == "network") RefreshDnsInfo();
         RenderPage("");
         RefreshStatusPanel();
         MainScroll.ScrollToTop();
+    }
+
+    private void RefreshDnsInfo()
+    {
+        var (iface, dns) = _dns.GetActiveAdapterInfo();
+        TxtDnsCurrent.Text = $"{iface}  |  DNS: {dns}";
+    }
+
+    private async void BtnDnsPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string id) return;
+        var preset = DnsService.Presets.FirstOrDefault(p => p.Id == id);
+        if (preset == null) return;
+        TxtPingResult.Text = $"กำลังตั้งค่า DNS เป็น {preset.Label}...";
+        var (ok, msg) = await Task.Run(() => _dns.ApplyPreset(preset));
+        TxtPingResult.Text = msg;
+        LogRequested?.Invoke(msg);
+        if (ok) RefreshDnsInfo();
+    }
+
+    private async void BtnPingTest_Click(object sender, RoutedEventArgs e)
+    {
+        BtnPingTest.IsEnabled = false;
+        TxtPingResult.Text = "กำลังวัดค่า Ping & Jitter (1.1.1.1)...";
+        var res = await _dns.PingTestAsync("1.1.1.1", 5);
+        TxtPingResult.Text = $"[1.1.1.1] {res.Summary}";
+        LogRequested?.Invoke($"Ping Test [1.1.1.1]: {res.Summary}");
+        BtnPingTest.IsEnabled = true;
+    }
+
+    private async void BtnFlushDns_Click(object sender, RoutedEventArgs e)
+    {
+        BtnFlushDns.IsEnabled = false;
+        var (_, msg) = await Task.Run(() => _dns.FlushDns());
+        TxtPingResult.Text = msg;
+        LogRequested?.Invoke(msg);
+        BtnFlushDns.IsEnabled = true;
     }
 
     public void RefreshVisuals()

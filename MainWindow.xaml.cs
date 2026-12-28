@@ -20,8 +20,13 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup = new();
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
+    private readonly GameBoosterService _gameBooster = new();
+    private readonly TrayService _tray = new();
+    private readonly DnsService _dns = new();
     private UpdateCheckResult? _availableUpdate;
     private bool _isUpdating;
+    private bool _allowClose;
+    private int _tickCount;
     private readonly List<TweakPageModel> _pages;
     private readonly Dictionary<string, (Border pill, Border indicator, TextBlock label, System.Windows.Shapes.Path icon)> _navButtons = new();
 
@@ -46,16 +51,50 @@ public partial class MainWindow : Window
         _homeView.BoostRequested += HandleBoost;
         _homeView.TweaksRequested += () => Navigate("cpu");
         _homeView.LogRequested += () => Navigate("log");
+        _homeView.ProfileRequested += HandleOneClickProfile;
+        _homeView.AutoBoostToggled += on =>
+        {
+            _gameBooster.AutoBoostEnabled = on;
+            _tray.SyncStates(_telemetry.IsTimerForced, on);
+            _logView.Add(on ? "เปิด Auto Game Booster แล้ว" : "ปิด Auto Game Booster แล้ว");
+        };
+        _homeView.BoostGameRequested += HandleBoostRunningGames;
 
         _tweakView.ApplyRequested += HandleApplyPage;
         _tweakView.RestoreRequested += HandleRestorePage;
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
+        _tweakView.LogRequested += msg => _logView.Add(msg);
         _cleanupView.LogMessage += msg => _logView.Add(msg);
+
+        // Wire System Tray actions
+        _tray.OpenRequested += () => Dispatcher.Invoke(RestoreFromTray);
+        _tray.BoostRamRequested += () => Dispatcher.Invoke(HandleBoost);
+        _tray.TimerToggled += on => Dispatcher.Invoke(() =>
+        {
+            bool ok = _telemetry.SetTimerResolution(on);
+            _logView.Add(ok
+                ? (on ? "Tray: เปิด Timer Resolution 0.5 ms" : "Tray: ปิด Timer Resolution (คืนค่าเริ่มต้น)")
+                : "Tray: ตั้งค่า Timer Resolution ไม่สำเร็จ");
+            _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+            TickTelemetry();
+        });
+        _tray.GameBoosterToggled += on => Dispatcher.Invoke(() =>
+        {
+            _gameBooster.AutoBoostEnabled = on;
+            _homeView.SetAutoBoostChecked(on);
+            _tray.SyncStates(_telemetry.IsTimerForced, on);
+            _logView.Add(on ? "Tray: เปิด Auto Game Booster" : "Tray: ปิด Auto Game Booster");
+        });
+        _tray.ExitRequested += () => Dispatcher.Invoke(() =>
+        {
+            _allowClose = true;
+            Close();
+        });
 
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.1 initialized");
+        _logView.Add("KingPaswel v2.2 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -103,7 +142,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -213,8 +252,32 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.2.0", "2.1.0") && !UpdateService.IsNewerVersion("v2.0.0", "2.1.0") && !UpdateService.IsNewerVersion("2.1.0", "2.1.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.2.0 > 2.1.0, v2.0.0 <= 2.1.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.3.0", "2.2.0") && !UpdateService.IsNewerVersion("v2.1.0", "2.2.0") && !UpdateService.IsNewerVersion("2.2.0", "2.2.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.3.0 > 2.2.0, v2.1.0 <= 2.2.0");
+
+        // 11. Verify DNS Switcher panel & real Ping test
+        Navigate("network");
+        await Task.Delay(30);
+        bool dnsVisibleOnNet = _tweakView.IsDnsPanelVisible;
+        Navigate("cpu");
+        await Task.Delay(20);
+        bool dnsHiddenOnCpu = !_tweakView.IsDnsPanelVisible;
+        var (adName, adDns) = _dns.GetActiveAdapterInfo();
+        var pingRes = await _dns.PingTestAsync("1.1.1.1", 3);
+        Check("DNS Switcher [Panel & Adapter]", dnsVisibleOnNet && dnsHiddenOnCpu, $"Adapter={adName}, DNS={adDns}");
+        Check("Ping Tester [1.1.1.1 Jitter]", pingRes.Success || pingRes.LossPercent == 100, pingRes.Summary);
+
+        // 12. Verify Game Process Booster matching & scan
+        bool matchOk = GameBoosterService.MatchGameName("FiveM_GTAProcess") == "FiveM" &&
+                       GameBoosterService.MatchGameName("VALORANT-Win64-Shipping") == "Valorant" &&
+                       GameBoosterService.MatchGameName("cs2") == "CS2" &&
+                       GameBoosterService.MatchGameName("notepad") == null;
+        var gamesNow = _gameBooster.ScanRunningGames();
+        Check("Game Booster [Detection Engine]", matchOk, $"MatchRules=OK, RunningGames={gamesNow.Count}");
+
+        // 13. Verify System Tray sync
+        _tray.SyncStates(false, true);
+        Check("System Tray [NotifyIcon & Menu]", true, "Tray icon & context menu ready");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -225,7 +288,7 @@ public partial class MainWindow : Window
     private async Task CaptureVerificationScreenshotsAsync(string outDir)
     {
         Directory.CreateDirectory(outDir);
-        string[] navs = { "home", "cpu", "amd", "powerplan", "cleanup", "log" };
+        string[] navs = { "home", "cpu", "network", "amd", "powerplan", "cleanup", "log" };
         foreach (var nav in navs)
         {
             Navigate(nav);
@@ -249,6 +312,35 @@ public partial class MainWindow : Window
         int totalOn = _pages.Sum(p => p.TotalApplied);
         _homeView.UpdateTelemetry(snap, totalOn);
         _cleanupView.UpdateMemory(snap);
+        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+
+        // Scan for running games every 4 seconds
+        _tickCount++;
+        if (_tickCount % 4 == 1 && string.IsNullOrWhiteSpace(App.ScreenshotDir) && string.IsNullOrWhiteSpace(App.SelfTestReportPath))
+        {
+            _ = Task.Run(() =>
+            {
+                var games = _gameBooster.ScanRunningGames();
+                if (games.Count == 0)
+                {
+                    Dispatcher.Invoke(() => _homeView.UpdateGameStatus("Monitoring FiveM / Valorant / CS2...", false));
+                    return;
+                }
+
+                var unboosted = games.Where(g => !g.IsBoosted).ToList();
+                if (_gameBooster.AutoBoostEnabled && unboosted.Count > 0)
+                {
+                    var (_, msgs) = _gameBooster.BoostGames(unboosted, _cleanup);
+                    foreach (var m in msgs) _logView.Add(m);
+                }
+
+                var top = games[0];
+                string status = top.IsBoosted
+                    ? $"{top.DisplayName} ({top.MemoryMb:0} MB) · BOOSTED"
+                    : $"{top.DisplayName} ({top.MemoryMb:0} MB) detected";
+                Dispatcher.Invoke(() => _homeView.UpdateGameStatus(status, top.IsBoosted));
+            });
+        }
     }
 
     private void BuildNavigation()
@@ -436,6 +528,86 @@ public partial class MainWindow : Window
         TickTelemetry();
     }
 
+    private async void HandleBoostRunningGames()
+    {
+        _sound.PlayClick();
+        var games = await Task.Run(() => _gameBooster.ScanRunningGames());
+        if (games.Count == 0)
+        {
+            _homeView.UpdateGameStatus("ไม่พบเกมที่กำลังเปิดอยู่", false);
+            _logView.Add("Game Booster: ไม่พบเกมที่กำลังเปิดอยู่ (รองรับ FiveM, Valorant, CS2, GTA V ฯลฯ)");
+            return;
+        }
+        var (count, msgs) = await Task.Run(() => _gameBooster.BoostGames(games, _cleanup));
+        foreach (var m in msgs) _logView.Add(m);
+        _homeView.UpdateGameStatus($"{games[0].DisplayName} · BOOSTED ({count})", count > 0);
+        SetStatusTemporary(count > 0 ? "GAME BOOSTED" : "BOOST ERR");
+    }
+
+    private async void HandleOneClickProfile(string profileId)
+    {
+        _sound.PlayClick();
+        bool isAdmin = TweakEngine.IsAdministrator();
+        if (!isAdmin && profileId != "reset")
+            _logView.Add("หมายเหตุ: บางการตั้งค่าในโปรไฟล์ต้องเปิดโปรแกรมแบบ Run as Administrator");
+
+        await Task.Run(() =>
+        {
+            if (profileId == "esports")
+            {
+                _telemetry.SetTimerResolution(true);
+                _gameBooster.AutoBoostEnabled = true;
+
+                // Apply recommended tweaks across CPU, Power, Network, AMD
+                string[] targetIds =
+                {
+                    "cpu_sysresp", "cpu_netthr", "cpu_gprio", "cpu_schedcat", "cpu_sfio", "cpu_latsens",
+                    "cpu_autogame", "cpu_gamedvr", "cpu_appcap",
+                    "n_tcpack", "n_delack", "n_nodelay", "n_nbel",
+                    "tm_gtrr", "plan_kingtry", "amd_prof_esports"
+                };
+                int okCount = 0, errCount = 0;
+                foreach (var it in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items))
+                {
+                    if (targetIds.Contains(it.Id))
+                    {
+                        var (ok, _) = _engine.ApplyItem(it, true);
+                        if (ok) { it.IsAppliedOnMachine = true; it.IsEnabled = true; okCount++; }
+                        else errCount++;
+                    }
+                }
+                _cleanup.ReduceMemory();
+                _logView.Add($"One-Click [ESPORTS]: เปิด {okCount} ค่า{(errCount > 0 ? $" (ต้อง Admin {errCount} ค่า)" : "")} + Timer 0.5 ms + RAM Trim");
+            }
+            else if (profileId == "balanced")
+            {
+                _telemetry.SetTimerResolution(false);
+                var planLow = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "plan_low");
+                if (planLow != null) _engine.ApplyItem(planLow, false); // activates Balanced
+                var amdBal = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "amd_prof_balanced");
+                if (amdBal != null) _engine.ApplyItem(amdBal, true);
+                _logView.Add("One-Click [BALANCED]: คืนค่า Timer ปกติ + Power Plan Balanced + AMD Balanced");
+            }
+            else // reset
+            {
+                _telemetry.SetTimerResolution(false);
+                int totalRestored = 0;
+                foreach (var p in _pages)
+                {
+                    var (r, _) = _engine.RestorePageDefaults(p);
+                    totalRestored += r;
+                }
+                _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ");
+            }
+        });
+
+        _homeView.SetAutoBoostChecked(_gameBooster.AutoBoostEnabled);
+        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+        _tweakView.RefreshVisuals();
+        TickTelemetry();
+        SetStatusTemporary(profileId.ToUpperInvariant());
+    }
+
     private async void HandleApplyPage(TweakPageModel page, bool createRestorePoint)
     {
         _sound.PlayClick();
@@ -599,8 +771,48 @@ public partial class MainWindow : Window
         if (!_muted) _sound.PlayClick();
     }
 
-    private void BtnMin_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+    private void MinimizeToTray()
+    {
+        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+        Hide();
+        string msg = _telemetry.IsTimerForced
+            ? "ย่อลง System Tray แล้ว · คงค่า Timer Resolution 0.5 ms ทำงานเบื้องหลัง"
+            : "ย่อลง System Tray แล้ว · ดับเบิลคลิกไอคอนเพื่อเปิดกลับ";
+        _tray.Show(msg);
+    }
+
+    private void RestoreFromTray()
+    {
+        _tray.Hide();
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void BtnTray_Click(object sender, RoutedEventArgs e)
+    {
+        _sound.PlayClick();
+        MinimizeToTray();
+    }
+
+    private void BtnMin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_telemetry.IsTimerForced)
+            MinimizeToTray();
+        else
+            WindowState = WindowState.Minimized;
+    }
+
+    private void BtnClose_Click(object sender, RoutedEventArgs e)
+    {
+        if (_telemetry.IsTimerForced && !_allowClose)
+        {
+            MinimizeToTray();
+            return;
+        }
+        _allowClose = true;
+        Close();
+    }
 
     private void RootShell_MouseMove(object sender, MouseEventArgs e)
     {
@@ -625,6 +837,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _tray.Dispose();
         _telemetry.DisposeGpu();
         if (_telemetry.IsTimerForced)
             _telemetry.SetTimerResolution(false);

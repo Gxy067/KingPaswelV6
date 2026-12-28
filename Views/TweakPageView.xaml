@@ -50,7 +50,46 @@
 
             <!-- Sections Scroll Area -->
             <ScrollViewer x:Name="MainScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
-                <StackPanel x:Name="SectionsPanel"/>
+                <StackPanel>
+                    <!-- DNS Switcher & Ping Tester (shown on Network page only) -->
+                    <Border x:Name="DnsPanel" Visibility="Collapsed"
+                            Background="#0F1016" BorderBrush="#342815" BorderThickness="1"
+                            CornerRadius="14" Padding="15,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{StaticResource AmberGradient}" CornerRadius="5" Padding="6,1.5" Margin="0,0,8,0">
+                                        <TextBlock Text="DNS" FontSize="9.5" FontWeight="Bold" Foreground="#0A0A0C" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                    <TextBlock Text="DNS Switcher &amp; Ping Tester" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtDnsCurrent" Text="Adapter: — | DNS: —"
+                                           FontSize="10.5" Foreground="#B2B6C4" FontFamily="{StaticResource MonoFont}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <Button Content="Cloudflare 1.1.1.1" Style="{StaticResource DarkGlassButton}"
+                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="cloudflare" Click="BtnDnsPreset_Click"/>
+                                <Button Content="Google 8.8.8.8" Style="{StaticResource DarkGlassButton}"
+                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="google" Click="BtnDnsPreset_Click"/>
+                                <Button Content="Quad9 9.9.9.9" Style="{StaticResource DarkGlassButton}"
+                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="quad9" Click="BtnDnsPreset_Click"/>
+                                <Button Content="DHCP (Auto)" Style="{StaticResource DarkGlassButton}"
+                                        Padding="11,5" FontSize="11" Margin="0,0,10,4" Tag="dhcp" Click="BtnDnsPreset_Click"/>
+                                <Button x:Name="BtnPingTest" Content="Ping Test" Style="{StaticResource PrimaryAmberButton}"
+                                        Padding="13,5" FontSize="11" Margin="0,0,6,4" Click="BtnPingTest_Click"/>
+                                <Button x:Name="BtnFlushDns" Content="Flush DNS" Style="{StaticResource DarkGlassButton}"
+                                        Padding="11,5" FontSize="11" Margin="0,0,0,4" Click="BtnFlushDns_Click"/>
+                            </WrapPanel>
+
+                            <TextBlock x:Name="TxtPingResult" Text="กด Ping Test เพื่อวัดค่า Ping, Jitter และ Packet Loss"
+                                       FontSize="11" Foreground="#FFC14D" FontFamily="{StaticResource MonoFont}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel x:Name="SectionsPanel"/>
+                </StackPanel>
             </ScrollViewer>
         </Grid>
 
