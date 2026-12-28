@@ -29,11 +29,11 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Restore dependencies
-        run: dotnet restore KingPaswel.csproj
+      - name: Restore dependencies (win-x64)
+        run: dotnet restore KingPaswel.csproj -r win-x64
 
       - name: Build Release
-        run: dotnet build KingPaswel.csproj -c Release --no-restore
+        run: dotnet build KingPaswel.csproj -c Release -r win-x64 --no-restore
 
       - name: Publish Lite (requires .NET 8 Desktop Runtime)
         run: >
@@ -44,7 +44,6 @@ jobs:
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o dist/lite
-          --no-restore
 
       - name: Publish Standalone (all-in-one, no .NET required)
         run: >
@@ -55,7 +54,6 @@ jobs:
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o dist/standalone
-          --no-restore
 
       - name: Prepare Release assets & SHA256 checksums
         shell: pwsh
