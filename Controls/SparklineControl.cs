@@ -9,10 +9,20 @@ public class AreaSparklineControl : FrameworkElement
         DependencyProperty.Register(nameof(AccentColor), typeof(Color), typeof(AreaSparklineControl),
             new FrameworkPropertyMetadata(Color.FromRgb(255, 159, 26), FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty UseThemeAccentProperty =
+        DependencyProperty.Register(nameof(UseThemeAccent), typeof(bool), typeof(AreaSparklineControl),
+            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public Color AccentColor
     {
         get => (Color)GetValue(AccentColorProperty);
         set => SetValue(AccentColorProperty, value);
+    }
+
+    public bool UseThemeAccent
+    {
+        get => (bool)GetValue(UseThemeAccentProperty);
+        set => SetValue(UseThemeAccentProperty, value);
     }
 
     public IReadOnlyList<double> Values { get; private set; } = Array.Empty<double>();
@@ -73,7 +83,9 @@ public class AreaSparklineControl : FrameworkElement
         lineGeom.Freeze();
         areaGeom.Freeze();
 
-        var ac = AccentColor;
+        var ac = UseThemeAccent
+            ? KingPaswel.Services.AppSettingsService.CurrentTheme.Main
+            : AccentColor;
         var fill = new LinearGradientBrush(
             Color.FromArgb(95, ac.R, ac.G, ac.B),
             Color.FromArgb(4, ac.R, ac.G, ac.B),

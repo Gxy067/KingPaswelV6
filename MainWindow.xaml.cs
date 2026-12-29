@@ -106,6 +106,11 @@ public partial class MainWindow : Window
         _tweakView.RestoreRequested += HandleRestorePage;
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
         _tweakView.LogRequested += msg => _logView.Add(msg);
+        _tweakView.PowerPlanChanged += () =>
+        {
+            _telemetry.RefreshPowerPlan();
+            TickTelemetry();
+        };
         _cleanupView.LogMessage += msg => _logView.Add(msg);
         _cleanupView.ReportExportRequested += HandleSupportReportExport;
         _cleanupView.BackupsChanged += () =>
@@ -153,7 +158,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.1.0 initialized");
+        _logView.Add("KingPaswel v3.1.1 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -208,7 +213,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.1.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.1.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -318,8 +323,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.2.0", "3.1.0") && !UpdateService.IsNewerVersion("v3.0.0", "3.1.0") && !UpdateService.IsNewerVersion("3.1.0", "3.1.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.2.0 > 3.1.0, v3.0.0 <= 3.1.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.2.0", "3.1.1") && !UpdateService.IsNewerVersion("v3.1.0", "3.1.1") && !UpdateService.IsNewerVersion("3.1.1", "3.1.1");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.2.0 > 3.1.1, v3.1.0 <= 3.1.1");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -532,6 +537,12 @@ public partial class MainWindow : Window
         AppSettingsService.SetLanguage(prevL, save: false, raiseEvent: true);
         Check("Full TH/EN Localization [Live Switch]", enActive && thActive, "Switched EN -> TH cleanly across all views");
 
+        // 36. Verify Power Plan Export/Import panel & listing
+        Navigate("powerplan");
+        await Task.Delay(30);
+        bool powVisible = _tweakView.IsPowerPlanPanelVisible && _tweakView.PowerPlanCount > 0;
+        Check("Power Plan Manager [.pow Panel & List]", powVisible, $"Plans={_tweakView.PowerPlanCount}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -601,6 +612,10 @@ public partial class MainWindow : Window
         _cleanupView.SwitchTab("repair");
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "repair.png")));
+
+        Navigate("powerplan");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "powerplan.png")));
     }
 
     private void TickTelemetry()

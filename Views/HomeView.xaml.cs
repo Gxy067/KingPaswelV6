@@ -21,7 +21,7 @@ public partial class HomeView : UserControl
     public HomeView()
     {
         InitializeComponent();
-        LoadSpark.AccentColor = AppSettingsService.CurrentTheme.Main;
+        LoadSpark.UseThemeAccent = true;
         ApplyLanguage();
     }
 

@@ -175,7 +175,7 @@
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1" CornerRadius="14" Padding="14,12">
                 <StackPanel>
                     <Grid>
-                        <TextBlock Text="STORAGE" FontSize="10" FontWeight="SemiBold" Foreground="#FB923C" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock Text="STORAGE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtDiskFree" Text="C:" FontSize="10" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
                     </Grid>
                     <TextBlock x:Name="TxtDiskPct" Text="0%" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,3,0,1" FontFamily="{DynamicResource DisplayFont}"/>
@@ -233,7 +233,7 @@
                             </StackPanel>
                         </Grid>
 
-                        <ctrl:AreaSparklineControl x:Name="LoadSpark" Grid.Row="1" Margin="0,2,0,10" AccentColor="{DynamicResource AmberColor}"/>
+                        <ctrl:AreaSparklineControl x:Name="LoadSpark" Grid.Row="1" Margin="0,2,0,10" UseThemeAccent="True"/>
 
                         <Grid Grid.Row="2" Margin="0,0,0,5">
                             <TextBlock Text="NETWORK TRAFFIC" FontSize="10" FontWeight="Bold" Foreground="#CBD5E1" FontFamily="{StaticResource MonoFont}"/>

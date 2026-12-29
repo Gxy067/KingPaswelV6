@@ -58,8 +58,8 @@ public class CoreRadarControl : FrameworkElement
         ?? new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Prompt");
     private static readonly FontFamily MonoFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#JetBrains Mono");
 
-    private static readonly Typeface UiBold = new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Typeface UiSemi = new(UiFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static Typeface UiBold => new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static Typeface UiSemi => new(UiFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface MonoTf = new(MonoFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
     protected override void OnRender(DrawingContext dc)

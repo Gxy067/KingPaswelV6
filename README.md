@@ -1,4 +1,4 @@
-# KingPaswel v3.1.0
+# KingPaswel v3.1.1
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -52,6 +52,8 @@
 - **Spec & Support Report Exporter (`.txt` / `.html` / Discord)** — แท็บ `Repair & Report` และปุ่ม `Export Report` ในหน้า `Smart Diagnose` ส่งออกสเปกเครื่อง, เวอร์ชัน BIOS/ไดรเวอร์ GPU & LAN, คะแนนสุขภาพเครื่อง และทวีคที่เปิดอยู่เป็นรายงานพร้อมส่งทีมงาน
 - **System Health Quick Repair** — รวมปุ่มซ่อมระบบด่วนพร้อมคอนโซลแสดงผลสด (`SFC /scannow`, `DISM /RestoreHealth`, `Network Stack Reset`, `Flush DNS & Renew IP`, `Restart Windows Explorer`)
 - **Full TH / EN Localization** — สลับภาษาไทย/อังกฤษครบทุกหน้าหลัก (`Dashboard`, `Smart Diagnose`, `Cleanup & Maintenance`, `Disk Analyzer`, `Debloater`, `Repair & Report`, `Startup/Services/IRQ`, `FiveM`, `Settings`, `Log`)
+- **Power Plan Export / Import (`.pow`)** — ในหน้า `Power Plan` จัดการแผนพลังงาน Windows พร้อมปุ่ม `เปิดใช้งาน`, `ส่งออก .pow`, `นำเข้า .pow` และ `ลบ` แผนที่ไม่ได้ใช้งาน
+- **Theme-Synced Dashboard Fix** — แก้ไขสีหัวข้อ **`STORAGE`** และกราฟ **`PERFORMANCE MONITOR`** ให้เปลี่ยนตามสีธีมที่เลือกทันทีตั้งแต่เปิดโปรแกรม
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

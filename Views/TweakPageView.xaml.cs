@@ -14,6 +14,7 @@ public partial class TweakPageView : UserControl
 {
     private TweakPageModel? _page;
     private readonly DnsService _dns = new();
+    private readonly PowerPlanService _powerPlan = new();
     private readonly List<(TweakItem item, Border card, Border bar, ToggleButton toggle)> _cardRefs = new();
     private readonly List<(TweakGroup grp, TextBlock countText, ToggleButton master)> _groupRefs = new();
 
@@ -21,12 +22,15 @@ public partial class TweakPageView : UserControl
     public event Action<TweakPageModel>? RestoreRequested;
     public event Action<bool>? ToggleClicked;
     public event Action<string>? LogRequested;
+    public event Action? PowerPlanChanged;
 
     public int RenderedCardCount => _cardRefs.Count;
     public int RenderedGroupCount => _groupRefs.Count;
     public string ApplyButtonText => BtnApply.Content?.ToString() ?? "";
     public bool IsPendingBannerVisible => PendingBanner.Visibility == Visibility.Visible;
     public bool IsDnsPanelVisible => DnsPanel.Visibility == Visibility.Visible;
+    public bool IsPowerPlanPanelVisible => PowerPlanPanel.Visibility == Visibility.Visible;
+    public int PowerPlanCount => CmbPowerPlans.Items.Count;
     public void SetSearchQuery(string q) => TxtSearch.Text = q;
     public void SetActionButtonsEnabled(bool enabled)
     {
@@ -83,9 +87,111 @@ public partial class TweakPageView : UserControl
         TxtInspectDetail.Text = "";
         DnsPanel.Visibility = page.NavId == "network" ? Visibility.Visible : Visibility.Collapsed;
         if (page.NavId == "network") RefreshDnsInfo();
+        PowerPlanPanel.Visibility = page.NavId == "powerplan" ? Visibility.Visible : Visibility.Collapsed;
+        if (page.NavId == "powerplan") RefreshPowerPlanPanel();
         RenderPage("");
         RefreshStatusPanel();
         MainScroll.ScrollToTop();
+    }
+
+    public void RefreshPowerPlanPanel()
+    {
+        TxtPowHeader.Text = AppSettingsService.T("จัดการแผนพลังงาน (ส่งออก / นำเข้า .pow)", "Power Plan Manager (Export / Import .pow)");
+        BtnPowActivate.Content = AppSettingsService.T("เปิดใช้งาน", "Activate");
+        BtnPowExport.Content = AppSettingsService.T("ส่งออก .pow", "Export .pow");
+        BtnPowImport.Content = AppSettingsService.T("นำเข้า .pow", "Import .pow");
+        BtnPowDelete.Content = AppSettingsService.T("ลบ", "Delete");
+
+        var plans = _powerPlan.ListPlans();
+        CmbPowerPlans.ItemsSource = plans;
+        var active = plans.FirstOrDefault(p => p.IsActive);
+        if (active != null)
+        {
+            CmbPowerPlans.SelectedItem = active;
+            TxtPowActive.Text = $"Active: {active.Name}";
+        }
+        else if (plans.Count > 0)
+        {
+            CmbPowerPlans.SelectedIndex = 0;
+            TxtPowActive.Text = "Active: —";
+        }
+    }
+
+    private void BtnPowActivate_Click(object sender, RoutedEventArgs e)
+    {
+        if (CmbPowerPlans.SelectedItem is not PowerPlanEntry plan) return;
+        var (ok, msg) = _powerPlan.ActivatePlan(plan);
+        TxtPowStatus.Text = msg;
+        LogRequested?.Invoke(msg);
+        if (ok)
+        {
+            RefreshPowerPlanPanel();
+            PowerPlanChanged?.Invoke();
+        }
+    }
+
+    private void BtnPowExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (CmbPowerPlans.SelectedItem is not PowerPlanEntry plan) return;
+        string safeName = string.Concat(plan.Name.Split(System.IO.Path.GetInvalidFileNameChars())).Trim();
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = "PowerPlan";
+
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = AppSettingsService.T("ส่งออกแผนพลังงาน (.pow)", "Export Power Plan (.pow)"),
+            Filter = "Windows Power Plan (*.pow)|*.pow",
+            FileName = $"{safeName}.pow"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var (_, msg) = _powerPlan.ExportPlan(plan, dlg.FileName);
+        TxtPowStatus.Text = msg;
+        LogRequested?.Invoke(msg);
+    }
+
+    private void BtnPowImport_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = AppSettingsService.T("นำเข้าแผนพลังงาน (.pow)", "Import Power Plan (.pow)"),
+            Filter = "Windows Power Plan (*.pow)|*.pow"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var (ok, _, msg) = _powerPlan.ImportPlan(dlg.FileName, activateAfter: true);
+        TxtPowStatus.Text = msg;
+        LogRequested?.Invoke(msg);
+        if (ok)
+        {
+            RefreshPowerPlanPanel();
+            PowerPlanChanged?.Invoke();
+        }
+    }
+
+    private void BtnPowDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (CmbPowerPlans.SelectedItem is not PowerPlanEntry plan) return;
+        if (plan.IsActive || PowerPlanService.IsBuiltIn(plan.Guid))
+        {
+            TxtPowStatus.Text = AppSettingsService.T(
+                "ไม่สามารถลบแผนพลังงานที่กำลังใช้งานอยู่ หรือแผนมาตรฐานของ Windows ได้",
+                "Cannot delete active or built-in Windows power plans");
+            return;
+        }
+        if (MessageBox.Show(
+                AppSettingsService.T($"ต้องการลบแผนพลังงาน '{plan.Name}' หรือไม่?", $"Delete power plan '{plan.Name}'?"),
+                AppSettingsService.T("ยืนยันการลบ", "Confirm Delete"),
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var (ok, msg) = _powerPlan.DeletePlan(plan);
+        TxtPowStatus.Text = msg;
+        LogRequested?.Invoke(msg);
+        if (ok)
+        {
+            RefreshPowerPlanPanel();
+            PowerPlanChanged?.Invoke();
+        }
     }
 
     private void RefreshDnsInfo()
@@ -172,6 +278,7 @@ public partial class TweakPageView : UserControl
     public void RefreshTheme()
     {
         if (_page == null) return;
+        if (_page.NavId == "powerplan") RefreshPowerPlanPanel();
         RenderPage(TxtSearch.Text);
         Gauge.InvalidateVisual();
         RefreshStatusPanel();
