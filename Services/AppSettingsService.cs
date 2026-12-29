@@ -17,6 +17,7 @@ public class SavedGameServer
 public class AppSettingsData
 {
     public string ThemeId { get; set; } = "mono";
+    public string ActiveProfile { get; set; } = "esports";
     public string Language { get; set; } = "th";
     public string FontId { get; set; } = "prompt";
     public bool AutoGameBoost { get; set; } = true;

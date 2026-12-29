@@ -194,7 +194,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.7.0 initialized", "INFO");
+        _logView.Add("KingPaswel v3.7.1 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -266,7 +266,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.7.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.7.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -376,8 +376,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.8.0", "3.7.0") && !UpdateService.IsNewerVersion("v3.6.2", "3.7.0") && !UpdateService.IsNewerVersion("3.7.0", "3.7.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.8.0 > 3.7.0, v3.6.2 <= 3.7.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.8.0", "3.7.1") && !UpdateService.IsNewerVersion("v3.7.0", "3.7.1") && !UpdateService.IsNewerVersion("3.7.1", "3.7.1");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.8.0 > 3.7.1, v3.7.0 <= 3.7.1");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -718,6 +718,16 @@ public partial class MainWindow : Window
         bool cleanDue = _autoMaint.IsAutoCleanDue(out _, out int cInt);
         Check("Scheduled Auto-Clean & Low Disk Alert [Status]", sysGb.HasValue,
             $"C={fGb:0.0}GB, AlertBelow={tGb}GB (Low={lowDiskState}), Interval={cInt}d (Due={cleanDue})");
+
+        // 50. Profile pill active highlight switch check (read-only)
+        string origProf = _homeView.ActiveProfile;
+        _homeView.SetActiveProfile("balanced");
+        bool profBal = _homeView.ActiveProfile == "balanced";
+        _homeView.SetActiveProfile("reset");
+        bool profRes = _homeView.ActiveProfile == "reset";
+        _homeView.SetActiveProfile(origProf);
+        Check("Profile Switcher Pills [Active Highlight]", profBal && profRes && _homeView.ActiveProfile == origProf,
+            $"balanced={profBal}, reset={profRes}, restored={origProf}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -1486,6 +1496,9 @@ public partial class MainWindow : Window
                 }
             });
 
+            _homeView.SetActiveProfile("esports");
+            AppSettingsService.Current.ActiveProfile = "esports";
+            AppSettingsService.Save();
             _homeView.SetAutoBoostChecked(true);
             _tray.SyncStates(_telemetry.IsTimerForced, true);
             _tweakView.RefreshVisuals();
@@ -1529,113 +1542,130 @@ public partial class MainWindow : Window
     private async void HandleOneClickProfile(string profileId)
     {
         _sound.PlayClick();
+        _homeView.SetActiveProfile(profileId);
+        _homeView.SetProfilesBusy(true);
+        AppSettingsService.Current.ActiveProfile = profileId;
+        AppSettingsService.Save();
+
         bool isAdmin = TweakEngine.IsAdministrator();
         if (!isAdmin && profileId != "reset")
-            _logView.Add("หมายเหตุ: บางการตั้งค่าในโปรไฟล์ต้องเปิดโปรแกรมแบบ Run as Administrator");
+            _logView.Add("หมายเหตุ: บางการตั้งค่าในโปรไฟล์ต้องเปิดโปรแกรมแบบ Run as Administrator", "SKIP");
 
-        await Task.Run(() =>
+        try
         {
-            if (profileId == "esports")
+            await Task.Run(() =>
             {
-                _telemetry.SetTimerResolution(true);
-                _gameBooster.AutoBoostEnabled = true;
+                if (profileId == "esports")
+                {
+                    _telemetry.SetTimerResolution(true);
+                    _gameBooster.AutoBoostEnabled = true;
 
-                // Apply recommended tweaks across CPU, Power, Network, AMD
-                string[] targetIds =
-                {
-                    "cpu_sysresp", "cpu_netthr", "cpu_gprio", "cpu_schedcat", "cpu_sfio", "cpu_latsens",
-                    "cpu_autogame", "cpu_gamedvr", "cpu_appcap",
-                    "n_tcpack", "n_delack", "n_nodelay", "n_nbel",
-                    "tm_gtrr", "plan_kingtry", "amd_prof_esports"
-                };
-                int okCount = 0, errCount = 0;
-                foreach (var it in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items))
-                {
-                    if (targetIds.Contains(it.Id))
+                    string[] targetIds =
                     {
-                        if (it.IsMutuallyExclusive)
+                        "cpu_sysresp", "cpu_netthr", "cpu_gprio", "cpu_schedcat", "cpu_sfio", "cpu_latsens",
+                        "cpu_autogame", "cpu_gamedvr", "cpu_appcap",
+                        "n_tcpack", "n_delack", "n_nodelay", "n_nbel",
+                        "tm_gtrr", "plan_kingtry", "amd_prof_esports"
+                    };
+                    int okCount = 0, errCount = 0;
+                    foreach (var it in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items))
+                    {
+                        if (targetIds.Contains(it.Id))
                         {
-                            foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                                if (grp.Items.Contains(it))
-                                    foreach (var sib in grp.Items)
-                                        if (sib != it) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                            if (it.IsMutuallyExclusive)
+                            {
+                                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                                    if (grp.Items.Contains(it))
+                                        foreach (var sib in grp.Items)
+                                            if (sib != it) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                            }
+                            var (ok, msg) = _engine.ApplyItem(it, true);
+                            if (ok)
+                            {
+                                it.IsAppliedOnMachine = true;
+                                it.IsEnabled = true;
+                                okCount++;
+                                _logView.Add($"[ESPORTS] เปิด: {it.Title}", "OK");
+                            }
+                            else
+                            {
+                                errCount++;
+                                _logView.Add($"[ESPORTS] ล้มเหลว: {it.Title} — {msg}", "FAIL");
+                            }
                         }
-                        var (ok, msg) = _engine.ApplyItem(it, true);
+                    }
+                    _telemetry.RefreshPowerPlan();
+                    foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                        grp.RefreshStats();
+                    var (freed, cnt) = _cleanup.ReduceMemory();
+                    _logView.Add($"One-Click [ESPORTS]: เปิดสำเร็จ {okCount} ค่า{(errCount > 0 ? $", ล้มเหลว {errCount} ค่า" : "")} · Timer 0.5 ms · RAM +{freed} MB ({cnt} procs)", "BOOST");
+                }
+                else if (profileId == "balanced")
+                {
+                    _telemetry.SetTimerResolution(false);
+                    _logView.Add("[BALANCED] คืนค่า Timer Resolution ปกติ", "INFO");
+                    var planLow = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "plan_low");
+                    if (planLow != null)
+                    {
+                        var (ok, msg) = _engine.ApplyItem(planLow, false);
                         if (ok)
                         {
-                            it.IsAppliedOnMachine = true;
-                            it.IsEnabled = true;
-                            okCount++;
-                            _logView.Add($"[ESPORTS] เปิด: {it.Title}", "OK");
+                            foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                                if (grp.Items.Contains(planLow))
+                                    foreach (var sib in grp.Items) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
                         }
-                        else
+                        _logView.Add($"[BALANCED] Power Plan Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
+                    }
+                    var amdBal = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "amd_prof_balanced");
+                    if (amdBal != null)
+                    {
+                        var (ok, msg) = _engine.ApplyItem(amdBal, true);
+                        if (ok)
                         {
-                            errCount++;
-                            _logView.Add($"[ESPORTS] ล้มเหลว: {it.Title} — {msg}", "FAIL");
+                            foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                                if (grp.Items.Contains(amdBal))
+                                    foreach (var sib in grp.Items) { sib.IsEnabled = sib == amdBal; sib.IsAppliedOnMachine = sib == amdBal; }
                         }
+                        _logView.Add($"[BALANCED] AMD Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
                     }
+                    _telemetry.RefreshPowerPlan();
+                    foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                        grp.RefreshStats();
                 }
-                _telemetry.RefreshPowerPlan();
-                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                    grp.RefreshStats();
-                var (freed, cnt) = _cleanup.ReduceMemory();
-                _logView.Add($"One-Click [ESPORTS]: เปิดสำเร็จ {okCount} ค่า{(errCount > 0 ? $", ล้มเหลว {errCount} ค่า" : "")} · Timer 0.5 ms · RAM +{freed} MB ({cnt} procs)", "BOOST");
-            }
-            else if (profileId == "balanced")
-            {
-                _telemetry.SetTimerResolution(false);
-                _logView.Add("[BALANCED] คืนค่า Timer Resolution ปกติ", "INFO");
-                var planLow = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "plan_low");
-                if (planLow != null)
+                else // reset
                 {
-                    var (ok, msg) = _engine.ApplyItem(planLow, false);
-                    if (ok)
+                    _telemetry.SetTimerResolution(false);
+                    int totalRestored = 0;
+                    foreach (var p in _pages)
                     {
-                        foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                            if (grp.Items.Contains(planLow))
-                                foreach (var sib in grp.Items) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                        var (r, rMsgs) = _engine.RestorePageDefaults(p);
+                        totalRestored += r;
+                        foreach (var rm in rMsgs)
+                            _logView.Add($"[SAFE RESET] [{p.Title}] {rm}", "INFO");
                     }
-                    _logView.Add($"[BALANCED] Power Plan Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
+                    _telemetry.RefreshPowerPlan();
+                    foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                        grp.RefreshStats();
+                    _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ", "BOOST");
                 }
-                var amdBal = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "amd_prof_balanced");
-                if (amdBal != null)
-                {
-                    var (ok, msg) = _engine.ApplyItem(amdBal, true);
-                    if (ok)
-                    {
-                        foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                            if (grp.Items.Contains(amdBal))
-                                foreach (var sib in grp.Items) { sib.IsEnabled = sib == amdBal; sib.IsAppliedOnMachine = sib == amdBal; }
-                    }
-                    _logView.Add($"[BALANCED] AMD Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
-                }
-                _telemetry.RefreshPowerPlan();
-                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                    grp.RefreshStats();
-            }
-            else // reset
-            {
-                _telemetry.SetTimerResolution(false);
-                int totalRestored = 0;
-                foreach (var p in _pages)
-                {
-                    var (r, rMsgs) = _engine.RestorePageDefaults(p);
-                    totalRestored += r;
-                    foreach (var rm in rMsgs)
-                        _logView.Add($"[SAFE RESET] [{p.Title}] {rm}", "INFO");
-                }
-                _telemetry.RefreshPowerPlan();
-                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
-                    grp.RefreshStats();
-                _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ", "BOOST");
-            }
-        });
+            });
 
-        _homeView.SetAutoBoostChecked(_gameBooster.AutoBoostEnabled);
-        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
-        _tweakView.RefreshVisuals();
-        TickTelemetry();
-        SetStatusTemporary(profileId.ToUpperInvariant());
+            _homeView.SetActiveProfile(profileId);
+            _homeView.SetAutoBoostChecked(_gameBooster.AutoBoostEnabled);
+            _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+            _tweakView.RefreshVisuals();
+            TickTelemetry();
+            SetStatusTemporary(profileId.ToUpperInvariant());
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"Profile [{profileId}] Error: {ex.Message}", "FAIL");
+            SetStatusTemporary("PROFILE ERR");
+        }
+        finally
+        {
+            _homeView.SetProfilesBusy(false);
+        }
     }
 
     private async void HandleApplyPage(TweakPageModel page, bool createRestorePoint)

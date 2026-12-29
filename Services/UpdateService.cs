@@ -9,7 +9,7 @@ public class UpdateCheckResult
 {
     public bool Success { get; set; }
     public bool UpdateAvailable { get; set; }
-    public string CurrentVersion { get; set; } = "3.7.0";
+    public string CurrentVersion { get; set; } = "3.7.1";
     public string LatestVersion { get; set; } = "";
     public string ReleaseUrl { get; set; } = "https://github.com/Gxy067/KingPaswelV6/releases";
     public string? AssetUrl { get; set; }
@@ -24,7 +24,7 @@ public sealed class UpdateService
 {
     public const string RepoOwner = "Gxy067";
     public const string RepoName = "KingPaswelV6";
-    public const string CurrentVersion = "3.7.0";
+    public const string CurrentVersion = "3.7.1";
     public const string ReleasesPageUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases";
 
     private static readonly HttpClient Http = CreateClient();

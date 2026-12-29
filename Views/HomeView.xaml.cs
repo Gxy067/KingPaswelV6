@@ -18,10 +18,14 @@ public partial class HomeView : UserControl
     public event Action<bool>? AutoBoostToggled;
     public event Action? BoostGameRequested;
 
+    private string _activeProfile = "esports";
+    public string ActiveProfile => _activeProfile;
+
     public HomeView()
     {
         InitializeComponent();
         LoadSpark.UseThemeAccent = true;
+        SetActiveProfile(AppSettingsService.Current.ActiveProfile);
         ApplyLanguage();
     }
 
@@ -117,6 +121,25 @@ public partial class HomeView : UserControl
         LoadSpark.InvalidateVisual();
         NetSpark.InvalidateVisual();
         Radar.InvalidateVisual();
+        SetActiveProfile(_activeProfile);
+    }
+
+    public void SetActiveProfile(string profileId)
+    {
+        _activeProfile = (profileId ?? "esports").ToLowerInvariant();
+        if (_activeProfile != "esports" && _activeProfile != "balanced" && _activeProfile != "reset")
+            _activeProfile = "esports";
+
+        BtnProfEsports.Style = (Style)FindResource(_activeProfile == "esports" ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnProfBalanced.Style = (Style)FindResource(_activeProfile == "balanced" ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnProfReset.Style = (Style)FindResource(_activeProfile == "reset" ? "PrimaryAmberButton" : "DarkGlassButton");
+    }
+
+    public void SetProfilesBusy(bool busy)
+    {
+        BtnProfEsports.IsEnabled = !busy;
+        BtnProfBalanced.IsEnabled = !busy;
+        BtnProfReset.IsEnabled = !busy;
     }
 
     public void UpdateGameStatus(string text, bool active)
@@ -142,9 +165,21 @@ public partial class HomeView : UserControl
     private void BtnBenchmark_Click(object sender, RoutedEventArgs e) => BenchmarkRequested?.Invoke();
     private void BtnDiagnose_Click(object sender, RoutedEventArgs e) => DiagnoseRequested?.Invoke();
     private void BtnLog_Click(object sender, RoutedEventArgs e) => LogRequested?.Invoke();
-    private void BtnProfEsports_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("esports");
-    private void BtnProfBalanced_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("balanced");
-    private void BtnProfReset_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("reset");
+    private void BtnProfEsports_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveProfile("esports");
+        ProfileRequested?.Invoke("esports");
+    }
+    private void BtnProfBalanced_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveProfile("balanced");
+        ProfileRequested?.Invoke("balanced");
+    }
+    private void BtnProfReset_Click(object sender, RoutedEventArgs e)
+    {
+        SetActiveProfile("reset");
+        ProfileRequested?.Invoke("reset");
+    }
     private void TglAutoBoost_Click(object sender, RoutedEventArgs e) => AutoBoostToggled?.Invoke(TglAutoBoost.IsChecked == true);
     private void BtnBoostGame_Click(object sender, RoutedEventArgs e) => BoostGameRequested?.Invoke();
 }
