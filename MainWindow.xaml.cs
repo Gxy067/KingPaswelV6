@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.2.0 initialized");
+        _logView.Add("KingPaswel v3.2.1 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.2.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.2.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -323,8 +323,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.3.0", "3.2.0") && !UpdateService.IsNewerVersion("v3.1.1", "3.2.0") && !UpdateService.IsNewerVersion("3.2.0", "3.2.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.3.0 > 3.2.0, v3.1.1 <= 3.2.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.3.0", "3.2.1") && !UpdateService.IsNewerVersion("v3.2.0", "3.2.1") && !UpdateService.IsNewerVersion("3.2.1", "3.2.1");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.3.0 > 3.2.1, v3.2.0 <= 3.2.1");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -342,6 +342,7 @@ public partial class MainWindow : Window
         bool matchOk = GameBoosterService.MatchGameName("FiveM_GTAProcess") == "FiveM" &&
                        GameBoosterService.MatchGameName("VALORANT-Win64-Shipping") == "Valorant" &&
                        GameBoosterService.MatchGameName("cs2") == "CS2" &&
+                       GameBoosterService.MatchGameName("codex-windows-sandbox-service") == null &&
                        GameBoosterService.MatchGameName("notepad") == null;
         var gamesNow = _gameBooster.ScanRunningGames();
         Check("Game Booster [Detection Engine]", matchOk, $"MatchRules=OK, RunningGames={gamesNow.Count}");

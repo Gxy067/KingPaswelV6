@@ -103,23 +103,26 @@ public sealed class ThermalAndPerfService : IDisposable
                 {
                     if (val < 2000 || val > 4200 || double.IsNaN(val)) continue;
                     double c = (val / 10.0) - 273.15;
-                    if (c >= 15 && c <= 125 && c > maxC)
+                    // Skip placeholder/frozen ACPI 25.0°C (298K / 2982) reported by laptops with locked BIOS thermal zones
+                    if (c >= 24.5 && c <= 25.5) continue;
+                    if (c >= 28 && c <= 125 && c > maxC)
                         maxC = c;
                 }
             }
 
             // 2. Fallback to whole-Kelvin Temperature counter
-            if (maxC < 15 && _tempCounter != IntPtr.Zero)
+            if (maxC < 28 && _tempCounter != IntPtr.Zero)
             {
                 foreach (var val in ReadCounterArray(_tempCounter))
                 {
                     if (val < 200 || val > 420 || double.IsNaN(val)) continue;
                     double c = val - 273.15;
-                    if (c >= 15 && c <= 125 && c > maxC)
+                    if (c >= 24.5 && c <= 25.5) continue;
+                    if (c >= 28 && c <= 125 && c > maxC)
                         maxC = c;
                 }
             }
-            if (maxC >= 15) m.CpuTempC = Math.Round(maxC, 1);
+            if (maxC >= 28) m.CpuTempC = Math.Round(maxC, 1);
 
             // 3. Hardware Throttle Reasons (> 0 indicates active ACPI thermal throttling)
             if (_throttleCounter != IntPtr.Zero)

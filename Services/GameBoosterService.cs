@@ -17,26 +17,29 @@ public class DetectedGame
 /// </summary>
 public sealed class GameBoosterService
 {
-    private static readonly (string match, string display)[] KnownGames =
+    private static readonly (string match, string display, bool isPrefix)[] KnownGames =
     {
-        ("FiveM_GTAProcess", "FiveM"),
-        ("FiveM_b", "FiveM"),
-        ("GTA5", "GTA V"),
-        ("VALORANT-Win64-Shipping", "Valorant"),
-        ("cs2", "CS2"),
-        ("csgo", "CS:GO"),
-        ("TslGame", "PUBG"),
-        ("r5apex", "Apex Legends"),
-        ("FortniteClient-Win64-Shipping", "Fortnite"),
-        ("Overwatch", "Overwatch 2"),
-        ("League of Legends", "League of Legends"),
-        ("dota2", "Dota 2"),
-        ("RustClient", "Rust"),
-        ("cod", "Call of Duty"),
-        ("RobloxPlayerBeta", "Roblox"),
-        ("javaw", "Minecraft (Java)"),
-        ("RainbowSix", "Rainbow Six Siege"),
-        ("EscapeFromTarkov", "Escape from Tarkov")
+        ("FiveM_GTAProcess", "FiveM", true),
+        ("FiveM_b", "FiveM", true),
+        ("GTA5", "GTA V", false),
+        ("VALORANT-Win64-Shipping", "Valorant", false),
+        ("cs2", "CS2", false),
+        ("csgo", "CS:GO", false),
+        ("TslGame", "PUBG", false),
+        ("r5apex", "Apex Legends", false),
+        ("FortniteClient-Win64-Shipping", "Fortnite", false),
+        ("Overwatch", "Overwatch 2", false),
+        ("League of Legends", "League of Legends", false),
+        ("dota2", "Dota 2", false),
+        ("RustClient", "Rust", false),
+        ("cod", "Call of Duty", false),
+        ("cod22-cod", "Call of Duty", false),
+        ("ModernWarfare", "Call of Duty", false),
+        ("BlackOpsColdWar", "Call of Duty", false),
+        ("RobloxPlayerBeta", "Roblox", false),
+        ("javaw", "Minecraft (Java)", false),
+        ("RainbowSix", "Rainbow Six Siege", false),
+        ("EscapeFromTarkov", "Escape from Tarkov", false)
     };
 
     private readonly HashSet<int> _boostedPids = new();
@@ -119,12 +122,17 @@ public sealed class GameBoosterService
 
     public static string? MatchGameName(string processName)
     {
-        foreach (var (match, display) in KnownGames)
+        foreach (var (match, display, isPrefix) in KnownGames)
         {
-            if (processName.Equals(match, StringComparison.OrdinalIgnoreCase) ||
-                processName.StartsWith(match, StringComparison.OrdinalIgnoreCase))
+            if (isPrefix)
             {
-                return display;
+                if (processName.StartsWith(match, StringComparison.OrdinalIgnoreCase))
+                    return display;
+            }
+            else
+            {
+                if (processName.Equals(match, StringComparison.OrdinalIgnoreCase))
+                    return display;
             }
         }
         return null;

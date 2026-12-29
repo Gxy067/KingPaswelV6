@@ -51,6 +51,7 @@ public partial class HomeView : UserControl
         TxtCpuName.Text = s.CpuName;
         TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.00}GHz";
         TxtCpuTemp.Text = s.CpuTempC.HasValue ? $"{s.CpuTempC.Value}°C" : "";
+        TxtCpuTemp.Visibility = s.CpuTempC.HasValue ? Visibility.Visible : Visibility.Collapsed;
         TxtCpuTemp.Foreground = TempBrush(s.CpuTempC);
         BarCpu.Value = s.CpuPercent;
 
