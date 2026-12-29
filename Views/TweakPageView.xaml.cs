@@ -106,6 +106,31 @@ public partial class TweakPageView : UserControl
         if (ok) RefreshDnsInfo();
     }
 
+    private async void BtnDnsRace_Click(object sender, RoutedEventArgs e)
+    {
+        BtnDnsRace.IsEnabled = false;
+        TxtPingResult.Text = "กำลังแข่งความเร็ว Cloudflare / Google / Quad9 / OpenDNS...";
+        var results = await _dns.RaceAllDnsAsync(3);
+        var summary = string.Join("  |  ", results.Select(r =>
+            r.Result.Success
+                ? $"{(r.IsWinner ? "★ " : "")}{r.Preset.Primary}: {r.Result.AvgMs:0.0}ms"
+                : $"{r.Preset.Primary}: Timeout"));
+
+        var winner = results.FirstOrDefault(r => r.IsWinner);
+        if (winner != null)
+        {
+            var (ok, applyMsg) = await Task.Run(() => _dns.ApplyPreset(winner.Preset));
+            TxtPingResult.Text = $"{summary}\n→ แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms){(ok ? " · สลับให้อัตโนมัติแล้ว!" : " · " + applyMsg)}";
+            LogRequested?.Invoke($"DNS Race: {summary} -> Winner={winner.Preset.Label}");
+            if (ok) RefreshDnsInfo();
+        }
+        else
+        {
+            TxtPingResult.Text = "ไม่สามารถทดสอบ DNS ได้ในขณะนี้";
+        }
+        BtnDnsRace.IsEnabled = true;
+    }
+
     private async void BtnPingTest_Click(object sender, RoutedEventArgs e)
     {
         BtnPingTest.IsEnabled = false;

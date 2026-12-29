@@ -24,6 +24,8 @@ public class AppSettingsData
     public long FiveMAffinityMask { get; set; } = 0; // 0 = All cores
     public bool FiveMAutoApply { get; set; } = false;
     public bool FiveMIncludeSubProcs { get; set; } = false;
+    public bool StandbyAutoPurge { get; set; } = false;
+    public int StandbyThresholdMb { get; set; } = 2048;
     public List<SavedGameServer> SavedServers { get; set; } = new()
     {
         new() { Name = "Cloudflare DNS (Ref)", Address = "1.1.1.1" },

@@ -5,6 +5,13 @@ namespace KingPaswel.Services;
 
 public record DnsPreset(string Id, string Label, string Primary, string Secondary);
 
+public class DnsRaceEntry
+{
+    public DnsPreset Preset { get; set; } = null!;
+    public PingTestResult Result { get; set; } = null!;
+    public bool IsWinner { get; set; }
+}
+
 public class PingTestResult
 {
     public bool Success { get; set; }
@@ -27,8 +34,29 @@ public sealed class DnsService
         new("cloudflare", "Cloudflare 1.1.1.1", "1.1.1.1", "1.0.0.1"),
         new("google", "Google 8.8.8.8", "8.8.8.8", "8.8.4.4"),
         new("quad9", "Quad9 9.9.9.9", "9.9.9.9", "149.112.112.112"),
+        new("opendns", "OpenDNS 208.67.222.222", "208.67.222.222", "208.67.220.220"),
         new("dhcp", "DHCP (Auto)", "", "")
     };
+
+    public async Task<List<DnsRaceEntry>> RaceAllDnsAsync(int count = 4)
+    {
+        var candidates = Presets.Where(p => !string.IsNullOrWhiteSpace(p.Primary)).ToList();
+        var tasks = candidates.Select(async preset => new DnsRaceEntry
+        {
+            Preset = preset,
+            Result = await PingTestAsync(preset.Primary, count)
+        });
+        var results = (await Task.WhenAll(tasks))
+            .OrderBy(r => r.Result.Success ? 0 : 1)
+            .ThenBy(r => r.Result.LossPercent)
+            .ThenBy(r => r.Result.AvgMs)
+            .ThenBy(r => r.Result.JitterMs)
+            .ToList();
+
+        if (results.Count > 0 && results[0].Result.Success)
+            results[0].IsWinner = true;
+        return results;
+    }
 
     public (string name, string dnsText) GetActiveAdapterInfo()
     {

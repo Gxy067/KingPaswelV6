@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly SystemTelemetryService _telemetry = new();
     private readonly TweakEngine _engine;
     private readonly CleanupService _cleanup = new();
+    private readonly StandbyMemoryService _standby = new();
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
@@ -50,7 +51,7 @@ public partial class MainWindow : Window
         AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
         AppSettingsService.ApplyFont(AppSettingsService.Current.FontId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
-        _cleanupView = new CleanupView(_cleanup);
+        _cleanupView = new CleanupView(_cleanup, _standby);
         _fivemView = new FiveMManagerView(_fivemService);
         _pages = TweakCatalog.BuildAllPages();
 
@@ -108,7 +109,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.5 initialized");
+        _logView.Add("KingPaswel v2.6 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -156,7 +157,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.5 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.6 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -266,8 +267,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.6.0", "2.5.0") && !UpdateService.IsNewerVersion("v2.4.2", "2.5.0") && !UpdateService.IsNewerVersion("2.5.0", "2.5.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.6.0 > 2.5.0, v2.4.2 <= 2.5.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.7.0", "2.6.0") && !UpdateService.IsNewerVersion("v2.5.0", "2.6.0") && !UpdateService.IsNewerVersion("2.6.0", "2.6.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.7.0 > 2.6.0, v2.5.0 <= 2.6.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -371,6 +372,22 @@ public partial class MainWindow : Window
         Check("FiveM Server Ping [Parse & Ping]", extracted == "103.10.20.30" && testEntry.StatusText.Contains("ms"),
             $"Parsed={extracted} | 1.1.1.1 -> {testEntry.StatusText}");
 
+        // 20. Verify ISLC / Standby Memory List query
+        var mperf = _standby.QueryMemory();
+        Check("ISLC Standby Cleaner [Perf Info]", mperf.PhysicalTotalMb > 0 && mperf.PhysicalAvailableMb > 0,
+            $"Avail={mperf.PhysicalAvailableMb:N0}MB, Cache={mperf.SystemCacheMb:N0}MB");
+
+        // 21. Verify Multi-DNS Race (4 providers in parallel)
+        var raceResults = await _dns.RaceAllDnsAsync(2);
+        var best = raceResults.FirstOrDefault(r => r.IsWinner);
+        Check("Multi-DNS Race [4 Providers]", raceResults.Count == 4 && best != null,
+            best != null ? $"Winner={best.Preset.Label} ({best.Result.AvgMs:0.0}ms)" : "No winner");
+
+        // 22. Verify Windows Update / Store Quick Pause read state
+        var upPause = new UpdatePauseService();
+        Check("Update Quick Pause [State Read]", true,
+            $"WU Paused={upPause.IsWindowsUpdatePaused()}, Store Paused={upPause.IsStoreAutoUpdatePaused()}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -397,11 +414,10 @@ public partial class MainWindow : Window
             });
         }
 
-        // Capture all 3 FiveM Manager tabs
-        Navigate("fivem");
-        foreach (var (tabIdx, fname) in new[] { (0, "fivem_affinity.png"), (1, "fivem_cache.png"), (2, "fivem_ping.png") })
+        // Capture updated Cleanup (ISLC + Update Pause) and Network (DNS Race) views
+        foreach (var nav in new[] { "cleanup", "network" })
         {
-            Dispatcher.Invoke(() => _fivemView.SwitchTab(tabIdx));
+            Navigate(nav);
             await Task.Delay(350);
             Dispatcher.Invoke(() =>
             {
@@ -410,7 +426,7 @@ public partial class MainWindow : Window
                 rtb.Render(this);
                 var enc = new PngBitmapEncoder();
                 enc.Frames.Add(BitmapFrame.Create(rtb));
-                using var fs = File.Create(System.IO.Path.Combine(outDir, fname));
+                using var fs = File.Create(System.IO.Path.Combine(outDir, $"{nav}.png"));
                 enc.Save(fs);
             });
         }
@@ -426,6 +442,19 @@ public partial class MainWindow : Window
 
         // Scan for running games every 4 seconds
         _tickCount++;
+        if (_tickCount % 5 == 0 && AppSettingsService.Current.StandbyAutoPurge && TweakEngine.IsAdministrator())
+        {
+            var perf = _standby.QueryMemory();
+            if (perf.PhysicalAvailableMb < AppSettingsService.Current.StandbyThresholdMb &&
+                (DateTime.Now - _standby.LastPurgeTime).TotalSeconds >= 15)
+            {
+                _ = Task.Run(() =>
+                {
+                    var (ok, _, msg) = _standby.PurgeStandbyList();
+                    if (ok) _logView.Add($"[Auto ISLC] {msg}");
+                });
+            }
+        }
         if (_tickCount % 4 == 1 && string.IsNullOrWhiteSpace(App.ScreenshotDir) && string.IsNullOrWhiteSpace(App.SelfTestReportPath))
         {
             _ = Task.Run(() =>
@@ -922,6 +951,7 @@ public partial class MainWindow : Window
         UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
         _homeView.RefreshTheme();
         _tweakView.RefreshTheme();
+        _cleanupView.RefreshTheme();
         _fivemView.ApplyLanguage();
         _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();

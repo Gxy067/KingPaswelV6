@@ -70,21 +70,25 @@
 
                             <WrapPanel Margin="0,0,0,8">
                                 <Button Content="Cloudflare 1.1.1.1" Style="{StaticResource DarkGlassButton}"
-                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="cloudflare" Click="BtnDnsPreset_Click"/>
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,6,4" Tag="cloudflare" Click="BtnDnsPreset_Click"/>
                                 <Button Content="Google 8.8.8.8" Style="{StaticResource DarkGlassButton}"
-                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="google" Click="BtnDnsPreset_Click"/>
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,6,4" Tag="google" Click="BtnDnsPreset_Click"/>
                                 <Button Content="Quad9 9.9.9.9" Style="{StaticResource DarkGlassButton}"
-                                        Padding="11,5" FontSize="11" Margin="0,0,6,4" Tag="quad9" Click="BtnDnsPreset_Click"/>
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,6,4" Tag="quad9" Click="BtnDnsPreset_Click"/>
+                                <Button Content="OpenDNS" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,6,4" Tag="opendns" Click="BtnDnsPreset_Click"/>
                                 <Button Content="DHCP (Auto)" Style="{StaticResource DarkGlassButton}"
-                                        Padding="11,5" FontSize="11" Margin="0,0,10,4" Tag="dhcp" Click="BtnDnsPreset_Click"/>
-                                <Button x:Name="BtnPingTest" Content="Ping Test" Style="{StaticResource PrimaryAmberButton}"
-                                        Padding="13,5" FontSize="11" Margin="0,0,6,4" Click="BtnPingTest_Click"/>
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,8,4" Tag="dhcp" Click="BtnDnsPreset_Click"/>
+                                <Button x:Name="BtnDnsRace" Content="DNS Race (Auto Best)" Style="{StaticResource PrimaryAmberButton}"
+                                        Padding="12,5" FontSize="10.5" Margin="0,0,6,4" Click="BtnDnsRace_Click"/>
+                                <Button x:Name="BtnPingTest" Content="Ping Test" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,6,4" Click="BtnPingTest_Click"/>
                                 <Button x:Name="BtnFlushDns" Content="Flush DNS" Style="{StaticResource DarkGlassButton}"
-                                        Padding="11,5" FontSize="11" Margin="0,0,0,4" Click="BtnFlushDns_Click"/>
+                                        Padding="10,5" FontSize="10.5" Margin="0,0,0,4" Click="BtnFlushDns_Click"/>
                             </WrapPanel>
 
-                            <TextBlock x:Name="TxtPingResult" Text="กด Ping Test เพื่อวัดค่า Ping, Jitter และ Packet Loss"
-                                       FontSize="11" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtPingResult" Text="กด DNS Race เพื่อเทียบความเร็ว Cloudflare / Google / Quad9 / OpenDNS แล้วสลับตัวที่ไวที่สุด"
+                                       FontSize="10.5" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 

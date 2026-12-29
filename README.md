@@ -1,4 +1,4 @@
-# KingPaswel v2.5.0
+# KingPaswel v2.6.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -37,6 +37,9 @@
   - **Cache & Graphics** — ล้าง `cache` (ข้าม `data\cache\game` อัตโนมัติ), `server-cache`, `server-cache-priv`, `nui-storage` แบบแยกหมวด + สลับพรีเซ็ตกราฟิก `gta5_settings.xml` (`FPS Max` / `Balanced` / `Sharp RP`) พร้อมสำรองและคืนค่าไฟล์เดิม
   - **Server Ping Checker** — บันทึก IP เซิร์ฟที่เล่นประจำไว้เช็ก `Ping` / `Jitter` / `Loss%` ก่อนเข้าเมือง
 - **Custom Embedded Typography & Thai Font Picker** — ตั้งฟอนต์ **`Prompt`** เป็นค่าเริ่มต้น พร้อมสลับฟอนต์ไทยได้สด ๆ 4 แบบในหน้า `Settings` (`Prompt`, `Chakra Petch`, `Mitr`, `IBM Plex Sans Thai`) คู่กับ `JetBrains Mono` สำหรับตัวเลข Telemetry
+- **ISLC / Standby List Cleaner (Auto Purge)** — ล้าง Standby Memory List ของ Windows อัตโนมัติเมื่อ RAM ว่างต่ำกว่าเกณฑ์ (`1/2/4/6 GB`) ช่วยลด Micro-stutter ใน FiveM และเกม Open-World
+- **Multi-DNS Race (`Cloudflare` / `Google` / `Quad9` / `OpenDNS`)** — กดปุ่มเดียวแข่ง Ping พร้อมกัน 4 เจ้าและแนะนำ/สลับไปตัวที่เร็วที่สุดให้อัตโนมัติ
+- **Windows Update & Microsoft Store Quick Pause** — สวิตช์พักอัปเดตชั่วคราว 7 วันและปิดอัปเดต Store อัตโนมัติตอนเล่นเกม
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)
