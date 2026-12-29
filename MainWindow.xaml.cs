@@ -165,7 +165,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.5.2 initialized", "INFO");
+        _logView.Add("KingPaswel v3.5.3 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -223,7 +223,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.5.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.5.3 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -333,8 +333,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.2") && !UpdateService.IsNewerVersion("v3.5.1", "3.5.2") && !UpdateService.IsNewerVersion("3.5.2", "3.5.2");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.2, v3.5.1 <= 3.5.2");
+        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.3") && !UpdateService.IsNewerVersion("v3.5.2", "3.5.3") && !UpdateService.IsNewerVersion("3.5.3", "3.5.3");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.3, v3.5.2 <= 3.5.3");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -591,13 +591,17 @@ public partial class MainWindow : Window
         int qbPending = qbTargets.Count - qbAlreadyOn;
         int qbRestart = qbTargets.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
         int qbRisky = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
-        var qbDlg = new Views.QuickBoostConfirmDialog(qbPending, qbAlreadyOn, qbRisky, qbRestart, false);
+        var qbDlg = new Views.QuickBoostConfirmDialog(qbPending, qbAlreadyOn, qbRisky, qbRestart, false, GetSystemDriveFreeGb());
+        var qbDlgAdmin = new Views.QuickBoostConfirmDialog(qbPending, qbAlreadyOn, qbRisky, qbRestart, true, GetSystemDriveFreeGb());
         bool dlgOk = !string.IsNullOrWhiteSpace(qbDlg.SummaryTitle) &&
                      qbDlg.SummaryTweaks.Contains(qbPending.ToString()) &&
-                     qbDlg.ShowsAdminWarning;
+                     qbDlg.ShowsAdminWarning &&
+                     !qbDlg.ShouldCreateRestorePoint &&
+                     qbDlgAdmin.ShouldCreateRestorePoint;
         qbDlg.Close();
-        Check("Quick Boost Confirm Dialog [UI & Summary]", dlgOk,
-            $"Pending={qbPending}, AlreadyOn={qbAlreadyOn}, RiskySkipped={qbRisky}, Restart={qbRestart}, AdminWarn={dlgOk}");
+        qbDlgAdmin.Close();
+        Check("Quick Boost Confirm Dialog [UI & Restore Point]", dlgOk,
+            $"Pending={qbPending}, AlreadyOn={qbAlreadyOn}, RiskySkipped={qbRisky}, Restart={qbRestart}, AdminDefaultRP=True, LowSpaceWarn={GetSystemDriveFreeGb() < 2.0}");
 
         // 42. Verify Live Log Viewer color tags, filter counts & batch insert (read-only)
         int logBefore = _logView.TotalCount;
@@ -707,7 +711,7 @@ public partial class MainWindow : Window
             int qbPendShot = qbTargetsShot.Count - qbOnShot;
             int qbRestShot = qbTargetsShot.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
             int qbRiskShot = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
-            var dlg = new Views.QuickBoostConfirmDialog(qbPendShot, qbOnShot, qbRiskShot, qbRestShot, false)
+            var dlg = new Views.QuickBoostConfirmDialog(qbPendShot, qbOnShot, qbRiskShot, qbRestShot, true, GetSystemDriveFreeGb())
             {
                 Owner = this,
                 ShowActivated = false,
@@ -1021,20 +1025,33 @@ public partial class MainWindow : Window
         }
     }
 
+    private static double? GetSystemDriveFreeGb()
+    {
+        try
+        {
+            string sysRoot = System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+            var di = new DriveInfo(sysRoot);
+            if (di.IsReady) return di.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+        }
+        catch { }
+        return null;
+    }
+
     private async void HandleBoost()
     {
         if (_isQuickBoosting) return;
         _sound.PlayClick();
 
         bool isAdmin = TweakEngine.IsAdministrator();
+        double? sysFreeGb = GetSystemDriveFreeGb();
         var targets = TweakCatalog.GetQuickBoostTargets(_pages);
         int alreadyOnPreview = targets.Count(i => i.IsAppliedOnMachine && i.IsEnabled);
         int pendingPreview = targets.Count - alreadyOnPreview;
         int restartPreview = targets.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
         int totalRiskySkipped = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
 
-        // Show themed confirmation modal before applying tweaks
-        var confirmDlg = new Views.QuickBoostConfirmDialog(pendingPreview, alreadyOnPreview, totalRiskySkipped, restartPreview, isAdmin)
+        // Show themed confirmation modal with Restore Point prompt before applying tweaks
+        var confirmDlg = new Views.QuickBoostConfirmDialog(pendingPreview, alreadyOnPreview, totalRiskySkipped, restartPreview, isAdmin, sysFreeGb)
         {
             Owner = this
         };
@@ -1045,6 +1062,7 @@ public partial class MainWindow : Window
                 "QUICK BOOST: Cancelled by user"));
             return;
         }
+        bool createRestorePoint = confirmDlg.ShouldCreateRestorePoint;
 
         _isQuickBoosting = true;
         _sound.PlayClick();
@@ -1080,7 +1098,35 @@ public partial class MainWindow : Window
             int trimmed = 0;
             string standbyNote = "";
             string dnsNote = "";
+            string rpStatusLabel = "SKIP";
             int gamesBoosted = 0;
+
+            // Step 0: Create System Restore Point before touching any tweak
+            if (createRestorePoint && isAdmin)
+            {
+                _homeView.SetQuickBoostBusy(true, AppSettingsService.T("สร้าง RP...", "RESTORE PT..."));
+                _logView.Add("Step 0: กำลังสร้าง System Restore Point ก่อนปรับค่า...", "INFO");
+                var (rpOk, rpMsg) = await _backupMgr.CreateRestorePointAsync($"KingPaswel Quick Boost {DateTime.Now:yyyy-MM-dd HH:mm}");
+                if (rpOk)
+                {
+                    rpStatusLabel = "OK";
+                    _logView.Add($"System Restore Point: {rpMsg}", "OK");
+                }
+                else
+                {
+                    rpStatusLabel = "FAIL";
+                    _logView.Add($"System Restore Point: {rpMsg} (ยังสำรองค่าเดิมลง backup.json ตามปกติ)", "SKIP");
+                }
+                _homeView.SetQuickBoostBusy(true, AppSettingsService.T("กำลังบูสต์...", "BOOSTING..."));
+            }
+            else if (createRestorePoint && !isAdmin)
+            {
+                _logView.Add("System Restore Point: ข้าม (ต้องใช้สิทธิ์ Administrator)", "SKIP");
+            }
+            else
+            {
+                _logView.Add("System Restore Point: ข้ามตามตัวเลือกผู้ใช้", "SKIP");
+            }
 
             await Task.Run(async () =>
             {
@@ -1263,8 +1309,8 @@ public partial class MainWindow : Window
             TickTelemetry();
 
             _logView.Add(AppSettingsService.T(
-                $"⚡ QUICK BOOST MAX สำเร็จ! เปิดใหม่ {applied} ค่า · เปิดอยู่แล้ว {alreadyOn} ค่า · ข้ามค่าเสี่ยง {totalRiskySkipped} ค่า · ล้มเหลว {failed} ค่า · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · Boosted {gamesBoosted} เกม" : "")}",
-                $"⚡ QUICK BOOST MAX done! Applied {applied} new · {alreadyOn} already ON · {totalRiskySkipped} risky skipped · {failed} failed · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · {gamesBoosted} game(s) boosted" : "")}"),
+                $"⚡ QUICK BOOST MAX สำเร็จ! RP={rpStatusLabel} · เปิดใหม่ {applied} ค่า · เปิดอยู่แล้ว {alreadyOn} ค่า · ข้ามค่าเสี่ยง {totalRiskySkipped} ค่า · ล้มเหลว {failed} ค่า · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · Boosted {gamesBoosted} เกม" : "")}",
+                $"⚡ QUICK BOOST MAX done! RP={rpStatusLabel} · Applied {applied} new · {alreadyOn} already ON · {totalRiskySkipped} risky skipped · {failed} failed · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · {gamesBoosted} game(s) boosted" : "")}"),
                 "BOOST");
 
             SetStatusTemporary($"BOOSTED {applied + alreadyOn} ON");

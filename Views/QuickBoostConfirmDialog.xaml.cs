@@ -12,8 +12,10 @@ public partial class QuickBoostConfirmDialog : Window
     public string SummaryTitle => TxtTitle.Text;
     public string SummaryTweaks => TxtItemTweaks.Text;
     public bool ShowsAdminWarning => AdminWarnBorder.Visibility == Visibility.Visible;
+    public bool ShouldCreateRestorePoint => ChkRestorePoint.IsChecked == true;
+    public bool ShowsLowSpaceWarning => TxtLowSpaceWarn.Visibility == Visibility.Visible;
 
-    public QuickBoostConfirmDialog(int pendingCount, int alreadyOnCount, int riskySkippedCount, int restartCount, bool isAdmin)
+    public QuickBoostConfirmDialog(int pendingCount, int alreadyOnCount, int riskySkippedCount, int restartCount, bool isAdmin, double? systemFreeGb = null)
     {
         InitializeComponent();
 
@@ -28,6 +30,28 @@ public partial class QuickBoostConfirmDialog : Window
         TxtSectionHeader.Text = AppSettingsService.T(
             "รายการที่จะดำเนินการ",
             "WHAT WILL BE APPLIED");
+
+        TxtItemRestore.Text = AppSettingsService.T(
+            isAdmin
+                ? "System Restore Point — สร้างจุดย้อนคืนระบบอัตโนมัติก่อนปรับค่า"
+                : "System Restore Point — ต้องใช้สิทธิ์ Admin เพื่อสร้างจุดย้อนคืน",
+            isAdmin
+                ? "System Restore Point — Create a safety restore point first"
+                : "System Restore Point — Requires Admin rights to create");
+
+        ChkRestorePoint.Content = AppSettingsService.T(
+            "เตือนและสร้าง System Restore Point ก่อนเริ่มปรับค่า (แนะนำ)",
+            "Create a System Restore Point before boosting (Recommended)");
+        ChkRestorePoint.IsChecked = isAdmin;
+        ChkRestorePoint.IsEnabled = isAdmin;
+
+        if (systemFreeGb.HasValue && systemFreeGb.Value < 2.0)
+        {
+            TxtLowSpaceWarn.Text = AppSettingsService.T(
+                $"⚠ พื้นที่ไดรฟ์ระบบ (C:) เหลือน้อย ({systemFreeGb.Value:0.00} GB) — Windows อาจสร้าง Restore Point ไม่สำเร็จ (ควรมีอย่างน้อย ~2 GB)",
+                $"⚠ System drive (C:) is low on space ({systemFreeGb.Value:0.00} GB free) — Windows may fail to create a Restore Point (~2 GB recommended).");
+            TxtLowSpaceWarn.Visibility = Visibility.Visible;
+        }
 
         TxtItemTimer.Text = AppSettingsService.T(
             "Timer Resolution — ตั้งค่าความแม่นยำ 0.5 ms",

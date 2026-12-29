@@ -1,4 +1,4 @@
-# KingPaswel v3.5.2
+# KingPaswel v3.5.3
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -11,7 +11,7 @@
 > แนะนำให้คลิกขวาแล้วเลือก **Run as Administrator** เมื่อต้องการกด `Apply selected` สำหรับการตั้งค่าระดับ `HKLM`, `powercfg`, `netsh`, และ `bcdedit`
 
 ## ฟีเจอร์หลัก
-- **Dashboard** — มอนิเตอร์ `CPU`, `RAM`, `GPU`, `STORAGE`, `NETWORK` แบบเรียลไทม์, เกจเรดาร์ 4 ส่วน, กราฟ 60 วินาที, รายการโปรเซสที่ใช้ CPU สูงสุด และปุ่ม **`QUICK BOOST`** (มีหน้าต่างแจ้งเตือนยืนยันก่อนเริ่มปรับค่าทั้งหมด)
+- **Dashboard** — มอนิเตอร์ `CPU`, `RAM`, `GPU`, `STORAGE`, `NETWORK` แบบเรียลไทม์, เกจเรดาร์ 4 ส่วน, กราฟ 60 วินาที, รายการโปรเซสที่ใช้ CPU สูงสุด และปุ่ม **`QUICK BOOST`** (แจ้งเตือนและสร้าง **System Restore Point** ให้อัตโนมัติก่อนปรับค่าทั้งหมด)
 - **CPU / Mouse & Keyboard / Network / Net Tweak / Windows** — สวิตช์เปิด-ปิดจริง, ช่องค้นหา, `Select all` / `Clear all`, กล่อง `INSPECTOR` แสดงรายละเอียด, ตัวเลือก `Create restore point` และ `Restore defaults`
 - **NVIDIA** — สลับโปรไฟล์ `KINGPASWEL D/E rBAR1–2`
 - **AMD Radeon** — ตรวจจับ Slot รีจิสทรีการ์ดจอ AMD อัตโนมัติ, โปรไฟล์ `Esports` / `Balanced`, `ULPS`, `Deep Sleep`, `Anti-Lag`, `ShaderCache`, `MPO Fix`, `HAGS`, `TdrDelay`
