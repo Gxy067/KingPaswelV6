@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.2.1 initialized");
+        _logView.Add("KingPaswel v3.3.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.2.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.3.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -323,8 +323,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.3.0", "3.2.1") && !UpdateService.IsNewerVersion("v3.2.0", "3.2.1") && !UpdateService.IsNewerVersion("3.2.1", "3.2.1");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.3.0 > 3.2.1, v3.2.0 <= 3.2.1");
+        bool semverOk = UpdateService.IsNewerVersion("v3.4.0", "3.3.0") && !UpdateService.IsNewerVersion("v3.2.1", "3.3.0") && !UpdateService.IsNewerVersion("3.3.0", "3.3.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.4.0 > 3.3.0, v3.2.1 <= 3.3.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -550,6 +550,15 @@ public partial class MainWindow : Window
         Check("Native Temp Sensors [No External Apps]", tempSnap.CpuTempC.HasValue || tempSnap.GpuTempC.HasValue,
             $"CPU={(tempSnap.CpuTempC.HasValue ? tempSnap.CpuTempC + "C" : "N/A")}, GPU={(tempSnap.GpuTempC.HasValue ? tempSnap.GpuTempC + "C (" + tempSnap.GpuTempSource + ")" : "N/A")}");
 
+        // 38. Verify Interactive Radar Hover (CPU/MEMORY/GPU/STORAGE center focus)
+        _homeView.SimulateRadarHover("gpu");
+        bool hGpu = _homeView.RadarHoveredSector == "gpu";
+        _homeView.SimulateRadarHover("cpu");
+        bool hCpu = _homeView.RadarHoveredSector == "cpu";
+        _homeView.SimulateRadarHover(null);
+        bool hNull = _homeView.RadarHoveredSector == null;
+        Check("Interactive Radar Hover [Center Focus]", hGpu && hCpu && hNull, "GPU -> CPU -> SYSTEM LOAD");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -623,6 +632,16 @@ public partial class MainWindow : Window
         Navigate("powerplan");
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "powerplan.png")));
+
+        Navigate("home");
+        await Task.Delay(250);
+        _homeView.SimulateRadarHover("cpu");
+        await Task.Delay(200);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "radar_hover_cpu.png")));
+        _homeView.SimulateRadarHover("gpu");
+        await Task.Delay(200);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "radar_hover_gpu.png")));
+        _homeView.SimulateRadarHover(null);
     }
 
     private void TickTelemetry()

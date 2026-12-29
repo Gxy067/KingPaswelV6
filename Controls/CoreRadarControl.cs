@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace KingPaswel.Controls;
 
@@ -8,11 +10,11 @@ public class CoreRadarControl : FrameworkElement
 {
     public static readonly DependencyProperty TotalPercentProperty =
         DependencyProperty.Register(nameof(TotalPercent), typeof(int), typeof(CoreRadarControl),
-            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(0, OnValueChanged));
 
     public static readonly DependencyProperty CpuPercentProperty =
         DependencyProperty.Register(nameof(CpuPercent), typeof(int), typeof(CoreRadarControl),
-            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(0, OnValueChanged));
 
     public static readonly DependencyProperty CpuSubTextProperty =
         DependencyProperty.Register(nameof(CpuSubText), typeof(string), typeof(CoreRadarControl),
@@ -20,7 +22,7 @@ public class CoreRadarControl : FrameworkElement
 
     public static readonly DependencyProperty RamPercentProperty =
         DependencyProperty.Register(nameof(RamPercent), typeof(int), typeof(CoreRadarControl),
-            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(0, OnValueChanged));
 
     public static readonly DependencyProperty RamSubTextProperty =
         DependencyProperty.Register(nameof(RamSubText), typeof(string), typeof(CoreRadarControl),
@@ -28,7 +30,7 @@ public class CoreRadarControl : FrameworkElement
 
     public static readonly DependencyProperty GpuPercentProperty =
         DependencyProperty.Register(nameof(GpuPercent), typeof(int), typeof(CoreRadarControl),
-            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(0, OnValueChanged));
 
     public static readonly DependencyProperty GpuSubTextProperty =
         DependencyProperty.Register(nameof(GpuSubText), typeof(string), typeof(CoreRadarControl),
@@ -36,7 +38,7 @@ public class CoreRadarControl : FrameworkElement
 
     public static readonly DependencyProperty DiskPercentProperty =
         DependencyProperty.Register(nameof(DiskPercent), typeof(int), typeof(CoreRadarControl),
-            new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+            new FrameworkPropertyMetadata(0, OnValueChanged));
 
     public static readonly DependencyProperty DiskSubTextProperty =
         DependencyProperty.Register(nameof(DiskSubText), typeof(string), typeof(CoreRadarControl),
@@ -62,10 +64,172 @@ public class CoreRadarControl : FrameworkElement
     private static Typeface UiSemi => new(UiFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     private static readonly Typeface MonoTf = new(MonoFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
+    // Interactive hover state & smooth 60fps animation fields
+    private string? _hoveredSector; // null | "cpu" | "memory" | "storage" | "gpu"
+    private double _animPercent;
+    private double _centerScale = 1.0;
+    private double _centerFade = 1.0;
+    private readonly double[] _sectorHover = new double[4]; // 0=memory, 1=storage, 2=gpu, 3=cpu
+    private readonly DispatcherTimer _animTimer;
+    private bool _hasInitializedAnim;
+
+    public string? HoveredSector => _hoveredSector;
+
+    public CoreRadarControl()
+    {
+        _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _animTimer.Tick += AnimTimer_Tick;
+        MouseMove += CoreRadarControl_MouseMove;
+        MouseLeave += CoreRadarControl_MouseLeave;
+    }
+
+    private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is CoreRadarControl r)
+        {
+            if (!r._hasInitializedAnim)
+            {
+                r._animPercent = r.GetTargetPercent();
+                r._hasInitializedAnim = true;
+            }
+            r.StartAnim();
+            r.InvalidateVisual();
+        }
+    }
+
+    public void SetHoveredSectorForTest(string? sector, bool instant = true)
+    {
+        SetHoveredSector(sector);
+        if (instant)
+        {
+            _animPercent = GetTargetPercent();
+            _centerScale = 1.0;
+            _centerFade = 1.0;
+            string[] names = { "memory", "storage", "gpu", "cpu" };
+            for (int i = 0; i < 4; i++)
+                _sectorHover[i] = _hoveredSector == names[i] ? 1.0 : 0.0;
+            _animTimer.Stop();
+            InvalidateVisual();
+        }
+    }
+
+    private void CoreRadarControl_MouseMove(object sender, MouseEventArgs e)
+    {
+        double w = ActualWidth, h = ActualHeight;
+        if (w < 60 || h < 60) return;
+
+        var pos = e.GetPosition(this);
+        double dx = pos.X - w / 2.0;
+        double dy = pos.Y - h / 2.0;
+        double dist = Math.Sqrt(dx * dx + dy * dy);
+        double outerR = Math.Min(w, h) * 0.47;
+
+        string? hit = null;
+        if (dist >= outerR * 0.45 && dist <= outerR * 1.02)
+        {
+            double deg = Math.Atan2(dy, dx) * 180.0 / Math.PI;
+            if (deg >= -180 && deg < -90) hit = "cpu";
+            else if (deg >= -90 && deg < 0) hit = "memory";
+            else if (deg >= 0 && deg < 90) hit = "storage";
+            else hit = "gpu";
+        }
+
+        SetHoveredSector(hit);
+    }
+
+    private void CoreRadarControl_MouseLeave(object sender, MouseEventArgs e) => SetHoveredSector(null);
+
+    private void SetHoveredSector(string? sector)
+    {
+        if (_hoveredSector == sector) return;
+        _hoveredSector = sector;
+        Cursor = sector != null ? Cursors.Hand : Cursors.Arrow;
+        // Subtle pop & fade-in trigger when switching center focus
+        _centerScale = 0.89;
+        _centerFade = 0.42;
+        StartAnim();
+    }
+
+    private int GetTargetPercent() => _hoveredSector switch
+    {
+        "cpu" => CpuPercent,
+        "memory" => RamPercent,
+        "storage" => DiskPercent,
+        "gpu" => GpuPercent,
+        _ => TotalPercent
+    };
+
+    private void StartAnim()
+    {
+        if (!_animTimer.IsEnabled)
+            _animTimer.Start();
+    }
+
+    private void AnimTimer_Tick(object? sender, EventArgs e)
+    {
+        bool moving = false;
+
+        double targetPct = GetTargetPercent();
+        double dPct = targetPct - _animPercent;
+        if (Math.Abs(dPct) > 0.15)
+        {
+            _animPercent += dPct * 0.24;
+            moving = true;
+        }
+        else
+        {
+            _animPercent = targetPct;
+        }
+
+        double dScale = 1.0 - _centerScale;
+        if (Math.Abs(dScale) > 0.004)
+        {
+            _centerScale += dScale * 0.26;
+            moving = true;
+        }
+        else
+        {
+            _centerScale = 1.0;
+        }
+
+        double dFade = 1.0 - _centerFade;
+        if (Math.Abs(dFade) > 0.01)
+        {
+            _centerFade += dFade * 0.26;
+            moving = true;
+        }
+        else
+        {
+            _centerFade = 1.0;
+        }
+
+        string[] names = { "memory", "storage", "gpu", "cpu" };
+        for (int i = 0; i < 4; i++)
+        {
+            double targetH = _hoveredSector == names[i] ? 1.0 : 0.0;
+            double dH = targetH - _sectorHover[i];
+            if (Math.Abs(dH) > 0.01)
+            {
+                _sectorHover[i] += dH * 0.25;
+                moving = true;
+            }
+            else
+            {
+                _sectorHover[i] = targetH;
+            }
+        }
+
+        InvalidateVisual();
+        if (!moving) _animTimer.Stop();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
         if (w < 60 || h < 60) return;
+
+        // Ensure hit-testing catches mouse movement everywhere across the radar area
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
 
         double size = Math.Min(w, h);
         double cx = w / 2.0, cy = h / 2.0;
@@ -74,10 +238,12 @@ public class CoreRadarControl : FrameworkElement
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
         var th = KingPaswel.Services.AppSettingsService.CurrentTheme;
-        // Ambient accent aura glow
+        var (focusLabel, focusSub, focusAccent, focusLight) = GetFocusMeta(th);
+
+        // Ambient accent aura glow (subtle shift toward hovered quadrant color)
         var aura = new RadialGradientBrush(
-            Color.FromArgb(46, th.Main.R, th.Main.G, th.Main.B),
-            Color.FromArgb(0, th.Main.R, th.Main.G, th.Main.B));
+            Color.FromArgb(_hoveredSector != null ? (byte)64 : (byte)46, focusAccent.R, focusAccent.G, focusAccent.B),
+            Color.FromArgb(0, focusAccent.R, focusAccent.G, focusAccent.B));
         dc.DrawEllipse(aura, null, center, outerR * 1.12, outerR * 1.12);
 
         // Outer dark carbon chassis disc
@@ -87,6 +253,12 @@ public class CoreRadarControl : FrameworkElement
             new Point(0, 0), new Point(1, 1));
         dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(22, 24, 32), Color.FromRgb(10, 11, 15)),
             new Pen(bezelBrush, 1.8), center, outerR, outerR);
+
+        // Soft hovered quadrant wedge highlight behind ticks/arcs
+        DrawSectorWedgeHighlight(dc, center, outerR * 0.89, -90, 0, _sectorHover[0], Color.FromRgb(226, 232, 240));
+        DrawSectorWedgeHighlight(dc, center, outerR * 0.89, 0, 90, _sectorHover[1], th.Main);
+        DrawSectorWedgeHighlight(dc, center, outerR * 0.89, 90, 180, _sectorHover[2], Color.FromRgb(203, 213, 225));
+        DrawSectorWedgeHighlight(dc, center, outerR * 0.89, 180, 270, _sectorHover[3], th.Light);
 
         // Segmented outer micro-ticks
         double rTickOut = outerR * 0.96;
@@ -114,25 +286,31 @@ public class CoreRadarControl : FrameworkElement
                 new Point(cx + Math.Cos(rad) * secOuter, cy + Math.Sin(rad) * secOuter));
         }
 
+        // Dim non-hovered quadrants gently when user hovers a specific quadrant
+        double anyHover = Math.Max(Math.Max(_sectorHover[0], _sectorHover[1]), Math.Max(_sectorHover[2], _sectorHover[3]));
+
         // 4 Color-Coded Royal Quadrant Arcs
         DrawQuadrant(dc, center, outerR, size, dpi, -82, -8, RamPercent, "MEMORY", RamSubText,
-            Color.FromRgb(241, 245, 249), Color.FromRgb(203, 213, 225), false);
+            Color.FromRgb(241, 245, 249), Color.FromRgb(203, 213, 225), false, _sectorHover[0], anyHover);
         DrawQuadrant(dc, center, outerR, size, dpi, 8, 82, DiskPercent, "STORAGE", DiskSubText,
-            th.Main, th.Dark, true);
+            th.Main, th.Dark, true, _sectorHover[1], anyHover);
         DrawQuadrant(dc, center, outerR, size, dpi, 98, 172, GpuPercent, "GPU", GpuSubText,
-            Color.FromRgb(203, 213, 225), Color.FromRgb(148, 163, 184), true);
+            Color.FromRgb(203, 213, 225), Color.FromRgb(148, 163, 184), true, _sectorHover[2], anyHover);
         DrawQuadrant(dc, center, outerR, size, dpi, 188, 262, CpuPercent, "CPU", CpuSubText,
-            th.Light, th.Dark, false);
+            th.Light, th.Dark, false, _sectorHover[3], anyHover);
 
-        // Inner precision glass ring
+        // Inner precision glass ring (shifts glow color when hovering a quadrant)
         double midR = outerR * 0.545;
+        byte ringAlpha = (byte)(140 + anyHover * 75);
         dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(12, 13, 18)),
-            new Pen(new SolidColorBrush(Color.FromArgb(140, th.Main.R, th.Main.G, th.Main.B)), 1.2), center, midR, midR);
+            new Pen(new SolidColorBrush(Color.FromArgb(ringAlpha, focusAccent.R, focusAccent.G, focusAccent.B)), 1.2 + anyHover * 0.8),
+            center, midR, midR);
 
-        // Kinetic accent dotted equalizer ring
+        // Kinetic accent dotted equalizer ring (animates smoothly to hovered sector %)
+        int displayPct = (int)Math.Clamp(Math.Round(_hasInitializedAnim ? _animPercent : TotalPercent), 0, 100);
         int dots = 48;
         double dotR = outerR * 0.482;
-        int lit = (int)Math.Round((Math.Clamp(TotalPercent, 0, 100) / 100.0) * dots);
+        int lit = (int)Math.Round((displayPct / 100.0) * dots);
         for (int i = 0; i < dots; i++)
         {
             double rad = (i * (360.0 / dots) - 90.0) * Math.PI / 180.0;
@@ -140,8 +318,8 @@ public class CoreRadarControl : FrameworkElement
             var pt = new Point(cx + Math.Cos(rad) * dotR, cy + Math.Sin(rad) * dotR);
             if (isLit)
             {
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, th.Main.R, th.Main.G, th.Main.B)), null, pt, size * 0.011, size * 0.011);
-                dc.DrawEllipse(new SolidColorBrush(th.Light), null, pt, size * 0.0062, size * 0.0062);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, focusAccent.R, focusAccent.G, focusAccent.B)), null, pt, size * 0.0115, size * 0.0115);
+                dc.DrawEllipse(new SolidColorBrush(focusLight), null, pt, size * 0.0064, size * 0.0064);
             }
             else
             {
@@ -151,37 +329,90 @@ public class CoreRadarControl : FrameworkElement
 
         // Center dark obsidian core
         dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(22, 23, 30), Color.FromRgb(8, 9, 12)),
-            new Pen(new SolidColorBrush(Color.FromArgb(80, 75, 80, 100)), 1.0), center, outerR * 0.42, outerR * 0.42);
+            new Pen(new SolidColorBrush(Color.FromArgb((byte)(80 + anyHover * 55), focusAccent.R, focusAccent.G, focusAccent.B)), 1.0),
+            center, outerR * 0.42, outerR * 0.42);
 
-        // Center percentage readout
-        var pctFt = new FormattedText($"{TotalPercent}%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            UiBold, Math.Max(26, size * 0.145), Brushes.White, dpi);
-        dc.DrawText(pctFt, new Point(cx - pctFt.Width / 2.0, cy - pctFt.Height * 0.66));
+        // Animated Center Readout (pop scale + gentle fade on hover switch)
+        dc.PushOpacity(_centerFade);
+        dc.PushTransform(new ScaleTransform(_centerScale, _centerScale, cx, cy));
 
-        // Amber badge pill under percentage: SYSTEM LOAD
-        var pillW = size * 0.28;
+        double pctYOffset = _hoveredSector != null ? 0.72 : 0.66;
+        var pctFt = new FormattedText($"{displayPct}%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            UiBold, Math.Max(26, size * 0.145), new SolidColorBrush(_hoveredSector != null ? focusLight : Colors.White), dpi);
+        dc.DrawText(pctFt, new Point(cx - pctFt.Width / 2.0, cy - pctFt.Height * pctYOffset));
+
+        // Focus badge pill under percentage
+        var pillW = size * (_hoveredSector != null ? 0.30 : 0.28);
         var pillH = size * 0.056;
-        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.058, pillW, pillH);
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(40, th.Main.R, th.Main.G, th.Main.B)),
-            new Pen(new SolidColorBrush(Color.FromArgb(145, th.Main.R, th.Main.G, th.Main.B)), 1.0),
+        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.052, pillW, pillH);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb((byte)(40 + anyHover * 25), focusAccent.R, focusAccent.G, focusAccent.B)),
+            new Pen(new SolidColorBrush(Color.FromArgb((byte)(145 + anyHover * 65), focusAccent.R, focusAccent.G, focusAccent.B)), 1.0),
             pillRect, pillH / 2.0, pillH / 2.0);
 
-        var loadFt = new FormattedText("SYSTEM LOAD", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(th.Light), dpi);
+        var loadFt = new FormattedText(focusLabel, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(focusLight), dpi);
         dc.DrawText(loadFt, new Point(cx - loadFt.Width / 2.0, pillRect.Y + (pillH - loadFt.Height) / 2.0));
+
+        // Detail subtitle below pill when hovering a specific quadrant
+        if (!string.IsNullOrEmpty(focusSub))
+        {
+            var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                MonoTf, Math.Max(7.5, size * 0.020), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+            dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.014));
+        }
+
+        dc.Pop();
+        dc.Pop();
+    }
+
+    private (string label, string sub, Color accent, Color light) GetFocusMeta(KingPaswel.Services.AccentTheme th) =>
+        _hoveredSector switch
+        {
+            "cpu" => ("CPU LOAD", CpuSubText, th.Main, th.Light),
+            "memory" => ("MEMORY USED", RamSubText, Color.FromRgb(203, 213, 225), Color.FromRgb(248, 250, 252)),
+            "storage" => ("STORAGE USED", DiskSubText, th.Main, th.Light),
+            "gpu" => ("GPU LOAD", GpuSubText, Color.FromRgb(148, 163, 184), Color.FromRgb(226, 232, 240)),
+            _ => ("SYSTEM LOAD", "", th.Main, th.Light)
+        };
+
+    private static void DrawSectorWedgeHighlight(DrawingContext dc, Point center, double r,
+        double startDeg, double endDeg, double weight, Color tint)
+    {
+        if (weight <= 0.01) return;
+        double sRad = startDeg * Math.PI / 180.0;
+        double eRad = endDeg * Math.PI / 180.0;
+        var p1 = new Point(center.X + Math.Cos(sRad) * r, center.Y + Math.Sin(sRad) * r);
+        var p2 = new Point(center.X + Math.Cos(eRad) * r, center.Y + Math.Sin(eRad) * r);
+        var geom = new StreamGeometry();
+        using (var ctx = geom.Open())
+        {
+            ctx.BeginFigure(center, true, true);
+            ctx.LineTo(p1, false, false);
+            ctx.ArcTo(p2, new Size(r, r), 0, false, SweepDirection.Clockwise, false, false);
+        }
+        geom.Freeze();
+
+        var brush = new RadialGradientBrush(
+            Color.FromArgb((byte)(weight * 34), tint.R, tint.G, tint.B),
+            Color.FromArgb(0, tint.R, tint.G, tint.B));
+        dc.DrawGeometry(brush, null, geom);
     }
 
     private static void DrawQuadrant(DrawingContext dc, Point center, double outerR, double size, double dpi,
         double startDeg, double endDeg, int pct, string label, string subText,
-        Color cStart, Color cEnd, bool bottomHalf)
+        Color cStart, Color cEnd, bool bottomHalf, double hoverWeight, double anyHover)
     {
+        double opacity = 1.0 - Math.Max(0, anyHover - hoverWeight) * 0.42;
+        dc.PushOpacity(opacity);
+
         double arcR = outerR * 0.725;
         double sweep = endDeg - startDeg;
         double frac = Math.Clamp(pct, 0, 100) / 100.0;
+        double thickness = size * (0.017 + hoverWeight * 0.005);
 
         // Track arc
         DrawArc(dc, center, arcR, startDeg, endDeg,
-            new Pen(new SolidColorBrush(Color.FromArgb(95, 54, 58, 74)), size * 0.017)
+            new Pen(new SolidColorBrush(Color.FromArgb((byte)(95 + hoverWeight * 35), 54, 58, 74)), thickness)
             { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
         // Active colored arc
@@ -190,19 +421,21 @@ public class CoreRadarControl : FrameworkElement
             double activeEnd = startDeg + frac * sweep;
             var grad = new LinearGradientBrush(cStart, cEnd, new Point(0, 0), new Point(1, 1));
             DrawArc(dc, center, arcR, startDeg, activeEnd,
-                new Pen(new SolidColorBrush(Color.FromArgb(65, cStart.R, cStart.G, cStart.B)), size * 0.032)
+                new Pen(new SolidColorBrush(Color.FromArgb((byte)(65 + hoverWeight * 65), cStart.R, cStart.G, cStart.B)), size * (0.032 + hoverWeight * 0.016))
                 { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
             DrawArc(dc, center, arcR, startDeg, activeEnd,
-                new Pen(grad, size * 0.017)
+                new Pen(grad, thickness)
                 { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
         }
 
-        // Glowing endpoint knob
+        // Glowing endpoint knob (slightly larger on hover)
         double dotDeg = startDeg + frac * sweep;
         double dotRad = dotDeg * Math.PI / 180.0;
         var dotPt = new Point(center.X + Math.Cos(dotRad) * arcR, center.Y + Math.Sin(dotRad) * arcR);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(90, cStart.R, cStart.G, cStart.B)), null, dotPt, size * 0.022, size * 0.022);
-        dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(cEnd), 1.4), dotPt, size * 0.0095, size * 0.0095);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(90 + hoverWeight * 75), cStart.R, cStart.G, cStart.B)), null,
+            dotPt, size * (0.022 + hoverWeight * 0.008), size * (0.022 + hoverWeight * 0.008));
+        dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(cEnd), 1.4),
+            dotPt, size * (0.0095 + hoverWeight * 0.0025), size * (0.0095 + hoverWeight * 0.0025));
 
         // Label + percentage
         double midDeg = (startDeg + endDeg) / 2.0;
@@ -212,7 +445,7 @@ public class CoreRadarControl : FrameworkElement
         double lblR = outerR * 0.835;
         var lp = new Point(center.X + Math.Cos(midRad) * lblR, center.Y + Math.Sin(midRad) * lblR);
         var ftLbl = new FormattedText($"{label}  {pct}%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            UiSemi, Math.Max(8, size * 0.024), new SolidColorBrush(cStart), dpi);
+            UiSemi, Math.Max(8, size * (0.024 + hoverWeight * 0.003)), new SolidColorBrush(cStart), dpi);
         dc.PushTransform(new RotateTransform(rot, lp.X, lp.Y));
         dc.DrawText(ftLbl, new Point(lp.X - ftLbl.Width / 2.0, lp.Y - ftLbl.Height / 2.0));
         dc.Pop();
@@ -223,6 +456,8 @@ public class CoreRadarControl : FrameworkElement
             MonoTf, Math.Max(7, size * 0.019), new SolidColorBrush(Color.FromRgb(166, 173, 192)), dpi);
         dc.PushTransform(new RotateTransform(rot, sp.X, sp.Y));
         dc.DrawText(ftSub, new Point(sp.X - ftSub.Width / 2.0, sp.Y - ftSub.Height / 2.0));
+        dc.Pop();
+
         dc.Pop();
     }
 

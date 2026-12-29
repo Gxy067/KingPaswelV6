@@ -84,7 +84,9 @@ public partial class HomeView : UserControl
         Radar.RamPercent = s.RamPercent;
         Radar.RamSubText = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
         Radar.GpuPercent = s.GpuPercent;
-        Radar.GpuSubText = $"{s.GpuUsedGb:0.0} / {s.GpuTotalGb:0.#} GB";
+        Radar.GpuSubText = s.GpuTempC.HasValue
+            ? $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB · {s.GpuTempC}°C"
+            : $"{s.GpuUsedGb:0.0} / {s.GpuTotalGb:0.#} GB";
         Radar.DiskPercent = s.DiskPercent;
         Radar.DiskSubText = $"{s.SystemDriveLetter} {freeTxt}";
 
@@ -135,6 +137,8 @@ public partial class HomeView : UserControl
     }
 
     public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;
+    public void SimulateRadarHover(string? sector) => Radar.SetHoveredSectorForTest(sector, instant: true);
+    public string? RadarHoveredSector => Radar.HoveredSector;
 
     private static System.Windows.Media.SolidColorBrush TempBrush(int? tempC)
     {
