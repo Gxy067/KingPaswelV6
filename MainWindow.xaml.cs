@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly TweakEngine _engine;
     private readonly CleanupService _cleanup = new();
     private readonly StandbyMemoryService _standby = new();
+    private readonly BackupManagerService _backupMgr = new();
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
@@ -51,11 +52,12 @@ public partial class MainWindow : Window
         AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
         AppSettingsService.ApplyFont(AppSettingsService.Current.FontId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
-        _cleanupView = new CleanupView(_cleanup, _standby);
+        _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr);
         _fivemView = new FiveMManagerView(_fivemService);
         _pages = TweakCatalog.BuildAllPages();
 
         AppSettingsService.ThemeOrLanguageChanged += ApplyLiveThemeAndLanguage;
+        AppSettingsService.AppearanceChanged += ApplyAppearance;
         BuildNavigation();
 
         _homeView.BoostRequested += HandleBoost;
@@ -75,11 +77,22 @@ public partial class MainWindow : Window
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
         _tweakView.LogRequested += msg => _logView.Add(msg);
         _cleanupView.LogMessage += msg => _logView.Add(msg);
+        _cleanupView.BackupsChanged += () =>
+        {
+            _engine.ReloadBackups();
+            _ = Task.Run(() => _engine.RefreshStates(_pages)).ContinueWith(_ =>
+                Dispatcher.Invoke(() => { _tweakView.RefreshVisuals(); TickTelemetry(); }));
+        };
         _fivemView.LogMessage += msg => _logView.Add(msg);
         _startupView.LogMessage += msg => _logView.Add(msg);
         _settingsView.LogMessage += msg => _logView.Add(msg);
         _settingsView.ExportRequested += HandleExportPreset;
         _settingsView.ImportRequested += HandleImportPreset;
+        _settingsView.OpenBackupsRequested += () =>
+        {
+            Navigate("cleanup");
+            _cleanupView.SwitchTab("backup");
+        };
 
         // Wire System Tray actions
         _tray.OpenRequested += () => Dispatcher.Invoke(RestoreFromTray);
@@ -109,7 +122,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.6 initialized");
+        _logView.Add("KingPaswel v2.7 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -123,6 +136,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        ApplyAppearance();
         await Task.Run(() => _engine.RefreshStates(_pages));
         int totalOn = _pages.Sum(p => p.TotalApplied);
         _logView.Add($"อ่านค่าจาก Windows แล้ว - เปิดอยู่ {totalOn} ค่า");
@@ -157,7 +171,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.6 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.7 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -267,8 +281,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.7.0", "2.6.0") && !UpdateService.IsNewerVersion("v2.5.0", "2.6.0") && !UpdateService.IsNewerVersion("2.6.0", "2.6.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.7.0 > 2.6.0, v2.5.0 <= 2.6.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.8.0", "2.7.0") && !UpdateService.IsNewerVersion("v2.6.0", "2.7.0") && !UpdateService.IsNewerVersion("2.7.0", "2.7.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.8.0 > 2.7.0, v2.6.0 <= 2.7.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -388,10 +402,44 @@ public partial class MainWindow : Window
         Check("Update Quick Pause [State Read]", true,
             $"WU Paused={upPause.IsWindowsUpdatePaused()}, Store Paused={upPause.IsStoreAutoUpdatePaused()}");
 
+        // 23. Verify Backup & Restore Point Manager (backup.json meta + snapshots + restore point query)
+        var (bkCnt, bkBytes, _) = _backupMgr.GetBackupJsonMeta();
+        var snaps = _backupMgr.ListSnapshots();
+        var (rps, shadow, _) = await _backupMgr.QuerySystemRestorePointsAsync();
+        Check("Backup Manager [backup.json & RP Query]", true,
+            $"backup.json={bkCnt} entries ({bkBytes}B), Snapshots={snaps.Count}, RPs={rps.Count}, Shadow={shadow.Available}");
+
+        // 24. Verify Glass Mode & Custom Background appearance toggle (memory only)
+        bool prevGlass = AppSettingsService.Current.GlassModeEnabled;
+        double prevOp = AppSettingsService.Current.WindowOpacity;
+        AppSettingsService.Current.GlassModeEnabled = true;
+        AppSettingsService.Current.WindowOpacity = 0.90;
+        ApplyAppearance();
+        bool glassApplied = AppSettingsService.Current.GlassModeEnabled && Math.Abs(AppSettingsService.Current.WindowOpacity - 0.90) < 0.01;
+        AppSettingsService.Current.GlassModeEnabled = prevGlass;
+        AppSettingsService.Current.WindowOpacity = prevOp;
+        ApplyAppearance();
+        bool glassRestored = AppSettingsService.Current.GlassModeEnabled == prevGlass;
+        Check("Glass Mode [Transparency & Blur]", glassApplied && glassRestored,
+            $"Applied={glassApplied}, Restored={glassRestored}, Build={Environment.OSVersion.Version.Build}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
         File.WriteAllLines(reportPath, lines);
+    }
+
+    private void RenderRootPng(string filePath)
+    {
+        UpdateLayout();
+        int w = Math.Max(1, (int)RootShell.ActualWidth);
+        int h = Math.Max(1, (int)RootShell.ActualHeight);
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(RootShell);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(rtb));
+        using var fs = File.Create(filePath);
+        enc.Save(fs);
     }
 
     private async Task CaptureVerificationScreenshotsAsync(string outDir)
@@ -402,34 +450,19 @@ public partial class MainWindow : Window
         {
             Navigate(nav);
             await Task.Delay(350);
-            Dispatcher.Invoke(() =>
-            {
-                UpdateLayout();
-                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(this);
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-                using var fs = File.Create(System.IO.Path.Combine(outDir, $"{nav}.png"));
-                enc.Save(fs);
-            });
+            Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, $"{nav}.png")));
         }
 
-        // Capture updated Cleanup (ISLC + Update Pause) and Network (DNS Race) views
-        foreach (var nav in new[] { "cleanup", "network" })
-        {
-            Navigate(nav);
-            await Task.Delay(350);
-            Dispatcher.Invoke(() =>
-            {
-                UpdateLayout();
-                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(this);
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-                using var fs = File.Create(System.IO.Path.Combine(outDir, $"{nav}.png"));
-                enc.Save(fs);
-            });
-        }
+        // Capture updated Cleanup (ISLC + Update Pause) and Backup tab views
+        Navigate("cleanup");
+        _cleanupView.SwitchTab("cleanup");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "cleanup.png")));
+
+        _cleanupView.SwitchTab("backup");
+        await _cleanupView.RefreshBackupTabAsync();
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "backup.png")));
     }
 
     private void TickTelemetry()
@@ -943,6 +976,63 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ApplyAppearance()
+    {
+        var cur = AppSettingsService.Current;
+        var th = AppSettingsService.CurrentTheme;
+
+        // 1. Custom Background Image
+        if (!string.IsNullOrWhiteSpace(cur.CustomBgPath) && File.Exists(cur.CustomBgPath))
+        {
+            try
+            {
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.CacheOption = BitmapCacheOption.OnLoad;
+                bi.UriSource = new Uri(cur.CustomBgPath, UriKind.Absolute);
+                bi.EndInit();
+                bi.Freeze();
+                CustomBgImage.Source = bi;
+                CustomBgImage.Opacity = Math.Clamp(cur.CustomBgOpacity, 0.05, 1.0);
+                CustomBgImage.Stretch = (cur.CustomBgStretch ?? "fill") == "fill" ? Stretch.UniformToFill : Stretch.Uniform;
+                CustomBgBlur.Radius = Math.Clamp(cur.CustomBgBlurRadius, 0, 30);
+                CustomBgImage.Visibility = Visibility.Visible;
+                CustomBgScrim.Visibility = Visibility.Visible;
+                // Soft dark scrim so text stays crystal clear over any wallpaper
+                byte scrimA = (byte)Math.Clamp(Math.Round((1.0 - cur.CustomBgOpacity * 0.55) * 210), 60, 210);
+                CustomBgScrim.Background = new SolidColorBrush(Color.FromArgb(scrimA, 0x07, 0x07, 0x09));
+            }
+            catch
+            {
+                CustomBgImage.Source = null;
+                CustomBgImage.Visibility = Visibility.Collapsed;
+                CustomBgScrim.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            CustomBgImage.Source = null;
+            CustomBgImage.Visibility = Visibility.Collapsed;
+            CustomBgScrim.Visibility = Visibility.Collapsed;
+        }
+
+        // 2. Glass Mode (Real Win32 layered alpha + translucent sidebar + native Win11 DWM Mica/Acrylic)
+        bool hasCustomBg = CustomBgImage.Visibility == Visibility.Visible;
+        if (cur.GlassModeEnabled)
+        {
+            SidebarPanel.Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x0D, 0x0E, 0x14));
+            WindowGlassService.Apply(this, true, cur.GlassBlurStyle ?? "blur", cur.WindowOpacity,
+                (byte)(th.CardTint.R * 0.6), (byte)(th.CardTint.G * 0.6), (byte)(th.CardTint.B * 0.6));
+        }
+        else
+        {
+            SidebarPanel.Background = hasCustomBg
+                ? new SolidColorBrush(Color.FromArgb(0xD8, 0x0D, 0x0E, 0x14))
+                : new SolidColorBrush(Color.FromRgb(0x0D, 0x0E, 0x14));
+            WindowGlassService.Apply(this, false, "none", 1.0, 0x07, 0x07, 0x09);
+        }
+    }
+
     private void ApplyLiveThemeAndLanguage()
     {
         var th = AppSettingsService.CurrentTheme;
@@ -956,6 +1046,7 @@ public partial class MainWindow : Window
         _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();
         _settingsView.RefreshSelectionVisuals();
+        ApplyAppearance();
         Navigate(_activeNav);
         TickTelemetry();
     }

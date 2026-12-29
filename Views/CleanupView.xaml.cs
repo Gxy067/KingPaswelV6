@@ -11,26 +11,61 @@ public partial class CleanupView : UserControl
     private readonly CleanupService _cleanup;
     private readonly StandbyMemoryService _standby;
     private readonly UpdatePauseService _updatePause = new();
+    private readonly BackupManagerService _backupMgr;
     private readonly ObservableCollection<CleanupItem> _items = new();
+    private readonly ObservableCollection<BackupRecordItem> _backupRecords = new();
+    private readonly ObservableCollection<BackupSnapshotFile> _snapshots = new();
+    private readonly ObservableCollection<SystemRestorePointItem> _restorePoints = new();
     private bool _scannedOnce;
+    private bool _backupLoadedOnce;
 
     public event Action<string>? LogMessage;
+    public event Action? BackupsChanged;
 
     public int ItemCount => _items.Count;
     public IReadOnlyList<CleanupItem> Items => _items;
+    public int BackupRecordCount => _backupRecords.Count;
+    public int SnapshotCount => _snapshots.Count;
+    public int RestorePointCount => _restorePoints.Count;
 
-    public CleanupView(CleanupService cleanup, StandbyMemoryService standby)
+    public CleanupView(CleanupService cleanup, StandbyMemoryService standby, BackupManagerService backupMgr)
     {
         InitializeComponent();
         _cleanup = cleanup;
         _standby = standby;
+        _backupMgr = backupMgr;
         foreach (var it in _cleanup.CreateItems()) _items.Add(it);
         CleanupList.ItemsSource = _items;
+        BackupRecordList.ItemsSource = _backupRecords;
+        SnapshotList.ItemsSource = _snapshots;
+        RestorePointList.ItemsSource = _restorePoints;
 
         TglAutoPurge.IsChecked = AppSettingsService.Current.StandbyAutoPurge;
         RefreshThresholdVisuals();
         RefreshPauseStates();
         UpdateFooter();
+    }
+
+    public void SwitchTab(string tabId)
+    {
+        bool isBackup = tabId == "backup";
+        PanelCleanup.Visibility = isBackup ? Visibility.Collapsed : Visibility.Visible;
+        CleanupActionBar.Visibility = isBackup ? Visibility.Collapsed : Visibility.Visible;
+        PanelBackup.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
+        BackupActionBar.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
+
+        TabBtnCleanup.Style = (Style)FindResource(isBackup ? "DarkGlassButton" : "PrimaryAmberButton");
+        TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
+
+        if (isBackup && !_backupLoadedOnce)
+        {
+            _backupLoadedOnce = true;
+            _ = RefreshBackupTabAsync();
+        }
+        else if (isBackup)
+        {
+            RefreshBackupJsonAndSnapshots();
+        }
     }
 
     public void RefreshPauseStates()
@@ -46,6 +81,9 @@ public partial class CleanupView : UserControl
     public void RefreshTheme()
     {
         RefreshThresholdVisuals();
+        bool isBackup = PanelBackup.Visibility == Visibility.Visible;
+        TabBtnCleanup.Style = (Style)FindResource(isBackup ? "DarkGlassButton" : "PrimaryAmberButton");
+        TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
     }
 
     private void RefreshThresholdVisuals()
@@ -98,6 +136,12 @@ public partial class CleanupView : UserControl
         long total = _items.Sum(i => i.SizeBytes);
         var selected = _items.Where(i => i.IsEnabled).ToList();
         TxtCleanupFooter.Text = $"ขยะทั้งหมด {CleanupItem.FormatBytes(total)} · ที่เลือก {selected.Count} รายการ = {CleanupItem.FormatBytes(selected.Sum(i => i.SizeBytes))}";
+    }
+
+    private void TabBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && b.Tag is string tab)
+            SwitchTab(tab);
     }
 
     private void Toggle_Click(object sender, RoutedEventArgs e) => UpdateFooter();
@@ -172,5 +216,164 @@ public partial class CleanupView : UserControl
         if (!ok) TglPauseStore.IsChecked = !wantPause;
         RefreshPauseStates();
         LogMessage?.Invoke(msg);
+    }
+
+    // === TAB 2: BACKUP & RESTORE POINT MANAGER ===
+
+    public async Task RefreshBackupTabAsync()
+    {
+        RefreshBackupJsonAndSnapshots();
+        TxtShadowStorage.Text = "กำลังตรวจสอบพื้นที่ Restore Points บนไดรฟ์ C:...";
+        TxtRpNote.Text = "";
+        BtnRefreshBackup.IsEnabled = false;
+        try
+        {
+            var (points, storage, note) = await _backupMgr.QuerySystemRestorePointsAsync();
+            _restorePoints.Clear();
+            foreach (var p in points) _restorePoints.Add(p);
+            TxtShadowStorage.Text = storage.Summary;
+            TxtRpNote.Text = !string.IsNullOrEmpty(note)
+                ? note
+                : (points.Count == 0 ? "ไม่พบ System Restore Point บนเครื่อง" : $"พบทั้งหมด {points.Count} จุด — กด 'ลบจุดเก่า' เพื่อคืนพื้นที่ไดรฟ์ C:");
+        }
+        finally
+        {
+            BtnRefreshBackup.IsEnabled = true;
+        }
+    }
+
+    public void RefreshBackupJsonAndSnapshots()
+    {
+        var (cnt, bytes, mod) = _backupMgr.GetBackupJsonMeta();
+        TxtBackupJsonMeta.Text = cnt > 0
+            ? $"{cnt} รายการ · {bytes / 1024.0:0.0} KB · อัปเดตล่าสุด {mod:dd/MM/yyyy HH:mm}"
+            : "ยังไม่มีรายการใน backup.json (ระบบจะบันทึกอัตโนมัติก่อนแก้ Registry)";
+
+        _backupRecords.Clear();
+        foreach (var r in _backupMgr.LoadBackupEntries()) _backupRecords.Add(r);
+
+        _snapshots.Clear();
+        foreach (var s in _backupMgr.ListSnapshots()) _snapshots.Add(s);
+        TxtSnapshotEmpty.Visibility = _snapshots.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void BtnRefreshBackup_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshBackupTabAsync();
+        LogMessage?.Invoke("รีเฟรชรายการ Backup & System Restore Points แล้ว");
+    }
+
+    private async void BtnCreateRp_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCreateRp.IsEnabled = false;
+        TxtRpNote.Text = "กำลังสร้าง System Restore Point...";
+        var (ok, msg) = await _backupMgr.CreateRestorePointAsync($"KingPaswel Backup {DateTime.Now:yyyy-MM-dd HH:mm}");
+        TxtRpNote.Text = msg;
+        LogMessage?.Invoke(msg);
+        if (ok) await RefreshBackupTabAsync();
+        BtnCreateRp.IsEnabled = true;
+    }
+
+    private async void BtnDeleteOldRp_Click(object sender, RoutedEventArgs e)
+    {
+        if (_restorePoints.Count <= 1)
+        {
+            TxtRpNote.Text = "มี Restore Point ไม่เกิน 1 จุด ไม่มีจุดเก่าให้ลบ";
+            return;
+        }
+        if (MessageBox.Show($"ต้องการลบ Restore Point เก่าจำนวน {_restorePoints.Count - 1} จุด (เก็บจุดล่าสุดไว้) เพื่อคืนพื้นที่ไดรฟ์ C: หรือไม่?",
+                "ยืนยันการลบ", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        BtnDeleteOldRp.IsEnabled = false;
+        var (_, _, msg) = await _backupMgr.DeleteOldRestorePointsKeepLatestAsync(_restorePoints.ToList());
+        TxtRpNote.Text = msg;
+        LogMessage?.Invoke(msg);
+        await RefreshBackupTabAsync();
+        BtnDeleteOldRp.IsEnabled = true;
+    }
+
+    private async void BtnDeleteSingleRp_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not uint seq) return;
+        if (MessageBox.Show($"ต้องการลบ System Restore Point #{seq} เพื่อคืนพื้นที่ไดรฟ์ C: หรือไม่?",
+                "ยืนยันการลบ", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var (_, msg) = await _backupMgr.DeleteRestorePointAsync(seq);
+        TxtRpNote.Text = msg;
+        LogMessage?.Invoke(msg);
+        await RefreshBackupTabAsync();
+    }
+
+    private void BtnOpenRstrui_Click(object sender, RoutedEventArgs e)
+    {
+        var (_, msg) = _backupMgr.OpenSystemRestoreWizard();
+        LogMessage?.Invoke(msg);
+    }
+
+    private void BtnSaveSnapshot_Click(object sender, RoutedEventArgs e)
+    {
+        var (_, msg) = _backupMgr.SaveSnapshotCopy();
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        RefreshBackupJsonAndSnapshots();
+    }
+
+    private void BtnRestoreAllJson_Click(object sender, RoutedEventArgs e)
+    {
+        if (_backupRecords.Count == 0)
+        {
+            TxtBackupStatus.Text = "ไม่มีรายการใน backup.json ให้กู้คืน";
+            return;
+        }
+        if (MessageBox.Show($"ต้องการกู้คืนค่า Registry ทั้งหมด {_backupRecords.Count} รายการจาก backup.json หรือไม่?",
+                "ยืนยันการกู้คืน", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        var (_, _, msg) = _backupMgr.RestoreAllEntries();
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        BackupsChanged?.Invoke();
+    }
+
+    private void BtnOpenBackupDir_Click(object sender, RoutedEventArgs e) => _backupMgr.OpenBackupFolder();
+
+    private void BtnRestoreEntry_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not BackupRecordItem item) return;
+        var (_, msg) = _backupMgr.RestoreEntry(item);
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        BackupsChanged?.Invoke();
+    }
+
+    private void BtnDeleteEntry_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string key) return;
+        var (_, msg) = _backupMgr.DeleteEntry(key);
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        RefreshBackupJsonAndSnapshots();
+        BackupsChanged?.Invoke();
+    }
+
+    private void BtnLoadSnapshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string path) return;
+        var (_, msg) = _backupMgr.LoadSnapshotIntoActive(path);
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        RefreshBackupJsonAndSnapshots();
+        BackupsChanged?.Invoke();
+    }
+
+    private void BtnDeleteSnapshot_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string path) return;
+        var (_, msg) = _backupMgr.DeleteSnapshot(path);
+        TxtBackupStatus.Text = msg;
+        LogMessage?.Invoke(msg);
+        RefreshBackupJsonAndSnapshots();
     }
 }

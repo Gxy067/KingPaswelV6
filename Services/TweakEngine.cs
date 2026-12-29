@@ -43,6 +43,10 @@ public class TweakEngine
         catch { return false; }
     }
 
+    public string BackupPath => _backupPath;
+
+    public void ReloadBackups() => LoadBackups();
+
     private void LoadBackups()
     {
         try

@@ -4,10 +4,10 @@
              xmlns:ctrl="clr-namespace:KingPaswel.Controls"
              Background="Transparent">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="18,10,18,14">
+        <StackPanel Margin="18,10,18,16">
             <!-- Header -->
             <StackPanel Margin="0,0,0,14">
-                <TextBlock Text="PREFERENCES &amp; PRESETS" FontSize="10" FontWeight="Bold"
+                <TextBlock Text="PREFERENCES &amp; APPEARANCE" FontSize="10" FontWeight="Bold"
                            Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                 <TextBlock x:Name="TxtTitle" Text="Settings" FontSize="26" FontWeight="Bold"
                            Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
@@ -49,7 +49,106 @@
                 </StackPanel>
             </Border>
 
-            <!-- 2. THAI FONT PICKER -->
+            <!-- 2. GLASS MODE & CUSTOM BACKGROUND -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TxtGlassHdr" Text="Glass Mode &amp; Custom Background" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                        BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                    <TextBlock Text="NEW" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtGlassSub" Text="ปรับความโปร่งใส / เบลอพื้นหลังหน้าต่าง หรือใส่ภาพพื้นหลังส่วนตัวให้ดูไม่ซ้ำใคร"
+                                       FontSize="12" Foreground="#989FB5" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="Glass Mode" FontSize="11.5" Foreground="#C4C9DA" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                            <ToggleButton x:Name="TglGlassMode" Style="{StaticResource KingPaswelToggle}" Click="TglGlassMode_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Blur Style + Window Opacity -->
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,22,0">
+                            <TextBlock x:Name="TxtBlurStyleLbl" Text="เอฟเฟกต์เบลอ:" FontSize="11.5" Foreground="#C4C9DA" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <Button x:Name="BtnBlurNone" Content="None" Style="{StaticResource DarkGlassButton}" Padding="11,5" FontSize="11" Margin="0,0,5,0" Tag="none" Click="BlurStyle_Click"/>
+                            <Button x:Name="BtnBlurGlass" Content="Blur" Style="{StaticResource PrimaryAmberButton}" Padding="11,5" FontSize="11" Margin="0,0,5,0" Tag="blur" Click="BlurStyle_Click"/>
+                            <Button x:Name="BtnBlurAcrylic" Content="Acrylic" Style="{StaticResource DarkGlassButton}" Padding="11,5" FontSize="11" Tag="acrylic" Click="BlurStyle_Click"/>
+                        </StackPanel>
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="46"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtWinOpLbl" Grid.Column="0" Text="ความทึบหน้าต่าง" FontSize="11.5" Foreground="#C4C9DA" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Slider x:Name="SldWinOpacity" Grid.Column="1" Style="{StaticResource KingPaswelSlider}"
+                                    Minimum="65" Maximum="100" Value="94" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="SldWinOpacity_ValueChanged"/>
+                            <TextBlock x:Name="TxtWinOpacityVal" Grid.Column="2" Text="94%" FontSize="11.5" Foreground="{DynamicResource AmberLightBrush}"
+                                       FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- Divider -->
+                    <Border Height="1" Background="#202330" Margin="0,0,0,12"/>
+
+                    <!-- Custom Background Picker -->
+                    <Grid Margin="0,0,0,10">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="TxtBgHdr" Text="ภาพพื้นหลังส่วนตัว (Custom Background)" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TxtBgFile" Text="ยังไม่ได้เลือกภาพ (ใช้พื้นหลังสีธีมเริ่มต้น)" FontSize="11" Foreground="#888FA6"
+                                       FontFamily="{StaticResource MonoFont}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="BtnStretchFill" Content="เต็มจอ" Style="{StaticResource PrimaryAmberButton}" Padding="10,5" FontSize="11" Margin="0,0,5,0" Tag="fill" Click="StretchBtn_Click"/>
+                            <Button x:Name="BtnStretchFit" Content="พอดีกรอบ" Style="{StaticResource DarkGlassButton}" Padding="10,5" FontSize="11" Margin="0,0,10,0" Tag="uniform" Click="StretchBtn_Click"/>
+                            <Button x:Name="BtnPickBg" Content="เลือกรูป..." Style="{StaticResource PrimaryAmberButton}" Padding="13,6" FontSize="11.5" Margin="0,0,6,0" Click="BtnPickBg_Click"/>
+                            <Button x:Name="BtnClearBg" Content="ล้างรูป" Style="{StaticResource DarkGlassButton}" Padding="11,6" FontSize="11.5" Click="BtnClearBg_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Image Opacity & Blur Sliders -->
+                    <UniformGrid Columns="2">
+                        <Grid Margin="0,0,14,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="42"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtBgOpLbl" Grid.Column="0" Text="ความชัดรูป" FontSize="11.5" Foreground="#C4C9DA" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Slider x:Name="SldBgOpacity" Grid.Column="1" Style="{StaticResource KingPaswelSlider}"
+                                    Minimum="5" Maximum="100" Value="32" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="SldBgOpacity_ValueChanged"/>
+                            <TextBlock x:Name="TxtBgOpacityVal" Grid.Column="2" Text="32%" FontSize="11.5" Foreground="{DynamicResource AmberLightBrush}"
+                                       FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Grid Margin="14,0,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="46"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="TxtBgBlurLbl" Grid.Column="0" Text="ความเบลอรูป" FontSize="11.5" Foreground="#C4C9DA" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <Slider x:Name="SldBgBlur" Grid.Column="1" Style="{StaticResource KingPaswelSlider}"
+                                    Minimum="0" Maximum="30" Value="6" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    ValueChanged="SldBgBlur_ValueChanged"/>
+                            <TextBlock x:Name="TxtBgBlurVal" Grid.Column="2" Text="6 px" FontSize="11.5" Foreground="{DynamicResource AmberLightBrush}"
+                                       FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. THAI FONT PICKER -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
                 <StackPanel>
@@ -93,7 +192,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- 3. LANGUAGE PICKER (TH / EN) -->
+            <!-- 4. LANGUAGE PICKER (TH / EN) -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
                 <Grid>
@@ -111,7 +210,7 @@
                 </Grid>
             </Border>
 
-            <!-- 3. EXPORT / IMPORT PRESET (.json) -->
+            <!-- 5. EXPORT / IMPORT PRESET (.json) & BACKUP SHORTCUT -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16">
                 <StackPanel>
@@ -122,7 +221,9 @@
                         <Button x:Name="BtnExport" Content="Export Preset (.json)" Style="{StaticResource PrimaryAmberButton}"
                                 Padding="18,10" Margin="0,0,10,0" Click="BtnExport_Click"/>
                         <Button x:Name="BtnImport" Content="Import Preset (.json)" Style="{StaticResource DarkGlassButton}"
-                                Padding="18,10" Click="BtnImport_Click"/>
+                                Padding="18,10" Margin="0,0,10,0" Click="BtnImport_Click"/>
+                        <Button x:Name="BtnOpenBackups" Content="Backup &amp; Restore Points →" Style="{StaticResource DarkGlassButton}"
+                                Padding="16,10" Click="BtnOpenBackups_Click"/>
                     </StackPanel>
                     <TextBlock x:Name="TxtPresetStatus" Text="" FontSize="11.5" Foreground="{DynamicResource AmberBrush}"
                                FontFamily="{StaticResource MonoFont}" Margin="0,12,0,0"/>

@@ -4,168 +4,324 @@
              xmlns:ctrl="clr-namespace:KingPaswel.Controls"
              Background="Transparent">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="18,10,18,16">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <!-- Header -->
-            <Grid Grid.Row="0" Margin="0,0,0,14">
+        <StackPanel Margin="18,10,18,16">
+            <!-- Header + Tab Switcher -->
+            <Grid Margin="0,0,0,12">
                 <StackPanel>
                     <TextBlock Text="SYSTEM MAINTENANCE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                    <TextBlock Text="Cleanup &amp; Memory" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
+                    <TextBlock Text="Cleanup &amp; Backup" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <StackPanel x:Name="CleanupActionBar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="BtnScan" Content="สแกนไฟล์" Style="{StaticResource DarkGlassButton}"
                             Width="110" Height="38" Margin="0,0,10,0" Click="BtnScan_Click"/>
                     <Button x:Name="BtnClean" Content="ล้างไฟล์" Style="{StaticResource PrimaryAmberButton}"
                             Width="116" Height="38" Click="BtnClean_Click"/>
                 </StackPanel>
+                <StackPanel x:Name="BackupActionBar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button x:Name="BtnRefreshBackup" Content="รีเฟรชรายการ" Style="{StaticResource DarkGlassButton}"
+                            Height="38" Padding="16,0" Margin="0,0,8,0" Click="BtnRefreshBackup_Click"/>
+                    <Button x:Name="BtnCreateRp" Content="+ สร้าง Restore Point" Style="{StaticResource PrimaryAmberButton}"
+                            Height="38" Padding="16,0" Click="BtnCreateRp_Click"/>
+                </StackPanel>
             </Grid>
 
-            <!-- Reduce Memory Hero Card -->
-            <Border Grid.Row="1" ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
-                    Background="{DynamicResource AmberHeroBg}"
-                    Padding="20,14" Margin="0,0,0,12">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,22,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Reduce Memory" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
-                            <Border Margin="10,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}" BorderThickness="0.7"
-                                    CornerRadius="6" Padding="7,1.5" VerticalAlignment="Center">
-                                <TextBlock Text="RAM TRIM" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
-                            </Border>
-                        </StackPanel>
-                        <TextBlock x:Name="TxtMemSummary" Text="ใช้อยู่ 0.0 / 0.0 GB (0%) · ว่าง 0 MB"
-                                   FontSize="12" Foreground="#C4C9DA" Margin="0,4,0,10"/>
-                        <ProgressBar x:Name="BarMem" Style="{StaticResource AmberProgress}" Height="6" Value="0"/>
-                    </StackPanel>
-                    <Button x:Name="BtnReduceRam" Grid.Column="1" Content="คืนแรมทันที"
-                            Style="{StaticResource DarkGlassButton}" Width="118" Height="38"
-                            VerticalAlignment="Center" Click="BtnReduceRam_Click"/>
-                </Grid>
-            </Border>
-
-            <!-- ISLC / Standby List Cleaner (Auto Purge) Card -->
-            <Border Grid.Row="2" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                    CornerRadius="14" Padding="18,13" Margin="0,0,0,12">
-                <StackPanel>
-                    <Grid Margin="0,0,0,8">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="ISLC / Standby List Cleaner" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"/>
-                                <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
-                                        BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
-                                    <TextBlock Text="MICRO-STUTTER FIX" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
-                                </Border>
-                            </StackPanel>
-                            <TextBlock x:Name="TxtStandbyInfo" Text="Available: 0 MB · System Cache: 0 MB · Auto Purge when free &lt; 2,048 MB"
-                                       FontSize="11" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}" Margin="0,3,0,0"/>
-                        </StackPanel>
-
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock Text="Auto Purge" FontSize="11" Foreground="#C4C9DA" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ToggleButton x:Name="TglAutoPurge" Style="{StaticResource KingPaswelToggle}"
-                                          Margin="0,0,12,0" Click="TglAutoPurge_Click"/>
-                            <Button x:Name="BtnPurgeStandby" Content="ล้าง Standby ทันที" Style="{StaticResource PrimaryAmberButton}"
-                                    Padding="13,7" FontSize="11.5" Click="BtnPurgeStandby_Click"/>
-                        </StackPanel>
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="ล้างอัตโนมัติเมื่อ RAM ว่างต่ำกว่า:" FontSize="11" Foreground="#989FB5"
-                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Button x:Name="BtnThr1024" Content="1 GB (1024 MB)" Style="{StaticResource DarkGlassButton}"
-                                Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="1024" Click="BtnThreshold_Click"/>
-                        <Button x:Name="BtnThr2048" Content="2 GB (2048 MB)" Style="{StaticResource PrimaryAmberButton}"
-                                Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="2048" Click="BtnThreshold_Click"/>
-                        <Button x:Name="BtnThr4096" Content="4 GB (4096 MB)" Style="{StaticResource DarkGlassButton}"
-                                Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="4096" Click="BtnThreshold_Click"/>
-                        <Button x:Name="BtnThr6144" Content="6 GB (6144 MB)" Style="{StaticResource DarkGlassButton}"
-                                Padding="10,4" FontSize="10.5" Tag="6144" Click="BtnThreshold_Click"/>
-                    </StackPanel>
-                    <TextBlock x:Name="TxtStandbyFeedback" Text="" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
-                               FontFamily="{StaticResource MonoFont}" Margin="0,6,0,0"/>
-                </StackPanel>
-            </Border>
-
-            <!-- Windows Update & Microsoft Store Quick Pause Card -->
-            <Border Grid.Row="3" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                    CornerRadius="14" Padding="18,12" Margin="0,0,0,16">
-                <UniformGrid Columns="2">
-                    <Grid Margin="0,0,12,0">
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Pause Windows Update (7 วัน)" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                            <TextBlock x:Name="TxtWuStatus" Text="กันดึงเน็ต / กิน CPU เบื้องหลังตอนเล่นเกม" FontSize="10.5" Foreground="#989FB5"/>
-                        </StackPanel>
-                        <ToggleButton x:Name="TglPauseWu" Style="{StaticResource KingPaswelToggle}"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglPauseWu_Click"/>
-                    </Grid>
-                    <Grid Margin="12,0,0,0">
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Pause Microsoft Store Auto-Update" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                            <TextBlock x:Name="TxtStoreStatus" Text="ปิดการดาวน์โหลดอัปเดตแอพ Store อัตโนมัติ" FontSize="10.5" Foreground="#989FB5"/>
-                        </StackPanel>
-                        <ToggleButton x:Name="TglPauseStore" Style="{StaticResource KingPaswelToggle}"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglPauseStore_Click"/>
-                    </Grid>
-                </UniformGrid>
-            </Border>
-
-            <!-- Section Header -->
-            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="2,0,0,10">
-                <TextBlock Text="ไฟล์ขยะในระบบ" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
-                <TextBlock Text="ปลอดภัย · ไม่แตะไฟล์ส่วนตัว เซฟเกม หรือรหัสผ่าน" FontSize="11.5"
-                           Foreground="#888FA6" Margin="14,0,0,0" VerticalAlignment="Center"/>
+            <!-- 2-Tab Navigation Bar -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,14" UseLayoutRounding="True" SnapsToDevicePixels="True">
+                <Button x:Name="TabBtnCleanup" Content="Cleanup &amp; ISLC" Style="{StaticResource PrimaryAmberButton}"
+                        Height="34" Padding="16,0" FontSize="12" Margin="0,0,8,0" Click="TabBtn_Click" Tag="cleanup"/>
+                <Button x:Name="TabBtnBackup" Content="Backup &amp; Restore Points" Style="{StaticResource DarkGlassButton}"
+                        Height="34" Padding="16,0" FontSize="12" Click="TabBtn_Click" Tag="backup"/>
             </StackPanel>
 
-            <!-- Cleanup Items -->
-            <ItemsControl x:Name="CleanupList" Grid.Row="5">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                                CornerRadius="12" Padding="16,12" Margin="0,0,0,7">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                                    <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
-                                        CornerRadius="8" Padding="10,4" Margin="16,0,18,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding SizeText}" FontSize="12" FontWeight="Bold"
-                                               Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+            <!-- TAB 1: CLEANUP & ISLC -->
+            <StackPanel x:Name="PanelCleanup">
+                <!-- Reduce Memory Hero Card -->
+                <Border ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                        Background="{DynamicResource AmberHeroBg}"
+                        Padding="20,14" Margin="0,0,0,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,22,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Reduce Memory" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <Border Margin="10,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}" BorderThickness="0.7"
+                                        CornerRadius="6" Padding="7,1.5" VerticalAlignment="Center">
+                                    <TextBlock Text="RAM TRIM" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                                 </Border>
-                                <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
-                                              IsChecked="{Binding IsEnabled, Mode=TwoWay}"
-                                              VerticalAlignment="Center" Click="Toggle_Click"/>
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtMemSummary" Text="ใช้อยู่ 0.0 / 0.0 GB (0%) · ว่าง 0 MB"
+                                       FontSize="12" Foreground="#C4C9DA" Margin="0,4,0,10"/>
+                            <ProgressBar x:Name="BarMem" Style="{StaticResource AmberProgress}" Height="6" Value="0"/>
+                        </StackPanel>
+                        <Button x:Name="BtnReduceRam" Grid.Column="1" Content="คืนแรมทันที"
+                                Style="{StaticResource DarkGlassButton}" Width="118" Height="38"
+                                VerticalAlignment="Center" Click="BtnReduceRam_Click"/>
+                    </Grid>
+                </Border>
 
-            <!-- Bottom Summary Pill -->
-            <Border Grid.Row="6" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                    CornerRadius="10" Padding="14,9" Margin="0,8,0,0">
-                <TextBlock x:Name="TxtCleanupFooter"
-                           Text="ขยะทั้งหมด 0 B · ที่เลือก 0 รายการ = 0 B"
-                           FontSize="12" Foreground="#D4D8E8"/>
-            </Border>
-        </Grid>
+                <!-- ISLC / Standby List Cleaner (Auto Purge) Card -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="18,13" Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ISLC / Standby List Cleaner" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                            BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock Text="MICRO-STUTTER FIX" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtStandbyInfo" Text="Available: 0 MB · System Cache: 0 MB · Auto Purge when free &lt; 2,048 MB"
+                                           FontSize="11" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}" Margin="0,3,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="Auto Purge" FontSize="11" Foreground="#C4C9DA" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ToggleButton x:Name="TglAutoPurge" Style="{StaticResource KingPaswelToggle}"
+                                              Margin="0,0,12,0" Click="TglAutoPurge_Click"/>
+                                <Button x:Name="BtnPurgeStandby" Content="ล้าง Standby ทันที" Style="{StaticResource PrimaryAmberButton}"
+                                        Height="34" Padding="14,0" FontSize="11.5" Click="BtnPurgeStandby_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="ล้างอัตโนมัติเมื่อ RAM ว่างต่ำกว่า:" FontSize="11" Foreground="#989FB5"
+                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button x:Name="BtnThr1024" Content="1 GB (1024 MB)" Style="{StaticResource DarkGlassButton}"
+                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="1024" Click="BtnThreshold_Click"/>
+                            <Button x:Name="BtnThr2048" Content="2 GB (2048 MB)" Style="{StaticResource PrimaryAmberButton}"
+                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="2048" Click="BtnThreshold_Click"/>
+                            <Button x:Name="BtnThr4096" Content="4 GB (4096 MB)" Style="{StaticResource DarkGlassButton}"
+                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,0" Tag="4096" Click="BtnThreshold_Click"/>
+                            <Button x:Name="BtnThr6144" Content="6 GB (6144 MB)" Style="{StaticResource DarkGlassButton}"
+                                    Padding="10,4" FontSize="10.5" Tag="6144" Click="BtnThreshold_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtStandbyFeedback" Text="" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
+                                   FontFamily="{StaticResource MonoFont}" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Windows Update & Microsoft Store Quick Pause Card -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="18,12" Margin="0,0,0,16">
+                    <UniformGrid Columns="2">
+                        <Grid Margin="0,0,12,0">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Pause Windows Update (7 วัน)" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="TxtWuStatus" Text="กันดึงเน็ต / กิน CPU เบื้องหลังตอนเล่นเกม" FontSize="10.5" Foreground="#989FB5"/>
+                            </StackPanel>
+                            <ToggleButton x:Name="TglPauseWu" Style="{StaticResource KingPaswelToggle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglPauseWu_Click"/>
+                        </Grid>
+                        <Grid Margin="12,0,0,0">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Pause Microsoft Store Auto-Update" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="TxtStoreStatus" Text="ปิดการดาวน์โหลดอัปเดตแอพ Store อัตโนมัติ" FontSize="10.5" Foreground="#989FB5"/>
+                            </StackPanel>
+                            <ToggleButton x:Name="TglPauseStore" Style="{StaticResource KingPaswelToggle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglPauseStore_Click"/>
+                        </Grid>
+                    </UniformGrid>
+                </Border>
+
+                <!-- Section Header -->
+                <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                    <TextBlock Text="ไฟล์ขยะในระบบ" FontSize="13" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock Text="ปลอดภัย · ไม่แตะไฟล์ส่วนตัว เซฟเกม หรือรหัสผ่าน" FontSize="11.5"
+                               Foreground="#888FA6" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Cleanup Items -->
+                <ItemsControl x:Name="CleanupList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                                    CornerRadius="12" Padding="16,12" Margin="0,0,0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
+                                            CornerRadius="8" Padding="10,4" Margin="16,0,18,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SizeText}" FontSize="12" FontWeight="Bold"
+                                                   Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                    <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
+                                                  IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" Click="Toggle_Click"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <!-- Bottom Summary Pill -->
+                <Border Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="10" Padding="14,9" Margin="0,8,0,0">
+                    <TextBlock x:Name="TxtCleanupFooter"
+                               Text="ขยะทั้งหมด 0 B · ที่เลือก 0 รายการ = 0 B"
+                               FontSize="12" Foreground="#D4D8E8"/>
+                </Border>
+            </StackPanel>
+
+            <!-- TAB 2: BACKUP & RESTORE POINT MANAGER -->
+            <StackPanel x:Name="PanelBackup" Visibility="Collapsed">
+                <!-- Windows System Restore Points Card -->
+                <Border ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                        Background="{DynamicResource AmberHeroBg}" Padding="18,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Windows System Restore Points" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}"
+                                            BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock Text="DRIVE C:" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtShadowStorage" Text="กำลังตรวจสอบพื้นที่ Restore Points บนไดรฟ์ C:..."
+                                           FontSize="11" Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="BtnDeleteOldRp" Content="ลบจุดเก่า (เก็บล่าสุด)" Style="{StaticResource DarkGlassButton}"
+                                        Height="32" Padding="12,0" FontSize="11" Margin="0,0,8,0" Click="BtnDeleteOldRp_Click"/>
+                                <Button x:Name="BtnOpenRstrui" Content="เปิด System Restore" Style="{StaticResource DarkGlassButton}"
+                                        Height="32" Padding="12,0" FontSize="11" Click="BtnOpenRstrui_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock x:Name="TxtRpNote" Text="" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
+                                   Margin="0,0,0,6" TextWrapping="Wrap"/>
+
+                        <ItemsControl x:Name="RestorePointList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                                            CornerRadius="10" Padding="13,9" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                                    BorderThickness="0.8" CornerRadius="6" Padding="8,3" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SeqBadge}" FontSize="11" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Description}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                <TextBlock Text="{Binding MetaText}" FontSize="10.5" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Content="ลบจุดนี้" Style="{StaticResource DarkGlassButton}"
+                                                    Padding="11,5" FontSize="11" Tag="{Binding SequenceNumber}" Click="BtnDeleteSingleRp_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- backup.json Manager Card -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="18,14" Margin="0,0,0,14">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="KingPaswel Registry Backup (backup.json)" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <TextBlock x:Name="TxtBackupJsonMeta" Text="ยังไม่มีไฟล์ backup.json"
+                                           FontSize="11" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="BtnSaveSnapshot" Content="สร้างสำเนา Snapshot" Style="{StaticResource DarkGlassButton}"
+                                        Height="32" Padding="12,0" FontSize="11" Margin="0,0,7,0" Click="BtnSaveSnapshot_Click"/>
+                                <Button x:Name="BtnRestoreAllJson" Content="กู้คืนทั้งหมด" Style="{StaticResource PrimaryAmberButton}"
+                                        Height="32" Padding="14,0" FontSize="11" Margin="0,0,7,0" Click="BtnRestoreAllJson_Click"/>
+                                <Button x:Name="BtnOpenBackupDir" Content="เปิดโฟลเดอร์" Style="{StaticResource DarkGlassButton}"
+                                        Height="32" Padding="12,0" FontSize="11" Click="BtnOpenBackupDir_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock x:Name="TxtBackupStatus" Text="" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
+                                   FontFamily="{StaticResource MonoFont}" Margin="0,0,0,8"/>
+
+                        <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="BackupRecordList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#13151E" BorderBrush="#222534" BorderThickness="1"
+                                                CornerRadius="9" Padding="12,8" Margin="0,0,0,5">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding ValueName}" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                        <TextBlock Text="{Binding Hive}" FontSize="9.5" Foreground="{DynamicResource AmberLightBrush}"
+                                                                   FontFamily="{StaticResource MonoFont}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ShortKey}" FontSize="10" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                                    <TextBlock Text="{Binding OriginalSummary}" FontSize="10.5" Foreground="#B2B6C4" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Content="กู้คืน" Style="{StaticResource DarkGlassButton}" Height="28" Padding="12,0" FontSize="10.5"
+                                                            Margin="0,0,6,0" Tag="{Binding}" Click="BtnRestoreEntry_Click"/>
+                                                    <Button Content="ลบ" Style="{StaticResource DarkGlassButton}" Height="28" Padding="12,0" FontSize="10.5"
+                                                            Tag="{Binding Key}" Click="BtnDeleteEntry_Click"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <!-- Saved Snapshots Card -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="18,14">
+                    <StackPanel>
+                        <TextBlock Text="Saved Backup Snapshots (backups/*.json)" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="TxtSnapshotEmpty" Text="ยังไม่มีไฟล์สำเนา Snapshot — กด 'สร้างสำเนา Snapshot' ด้านบนเพื่อเก็บเวอร์ชันสำรองไว้"
+                                   FontSize="11" Foreground="#888FA6" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="SnapshotList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#13151E" BorderBrush="#222534" BorderThickness="1"
+                                            CornerRadius="9" Padding="12,8" Margin="0,0,0,5">
+                                        <Grid>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileName}" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                                <TextBlock Text="{Binding MetaText}" FontSize="10.5" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button Content="โหลดใช้" Style="{StaticResource DarkGlassButton}" Height="28" Padding="12,0" FontSize="10.5"
+                                                        Margin="0,0,6,0" Tag="{Binding FilePath}" Click="BtnLoadSnapshot_Click"/>
+                                                <Button Content="ลบ" Style="{StaticResource DarkGlassButton}" Height="28" Padding="12,0" FontSize="10.5"
+                                                        Tag="{Binding FilePath}" Click="BtnDeleteSnapshot_Click"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
     </ScrollViewer>
 </UserControl>

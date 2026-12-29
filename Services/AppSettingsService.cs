@@ -26,6 +26,14 @@ public class AppSettingsData
     public bool FiveMIncludeSubProcs { get; set; } = false;
     public bool StandbyAutoPurge { get; set; } = false;
     public int StandbyThresholdMb { get; set; } = 2048;
+    // Glass Mode & Custom Background (v2.7.0)
+    public bool GlassModeEnabled { get; set; } = false;
+    public double WindowOpacity { get; set; } = 0.94;
+    public string GlassBlurStyle { get; set; } = "blur"; // none | blur | acrylic
+    public string CustomBgPath { get; set; } = "";
+    public double CustomBgOpacity { get; set; } = 0.32;
+    public double CustomBgBlurRadius { get; set; } = 6.0;
+    public string CustomBgStretch { get; set; } = "fill"; // fill | uniform
     public List<SavedGameServer> SavedServers { get; set; } = new()
     {
         new() { Name = "Cloudflare DNS (Ref)", Address = "1.1.1.1" },
@@ -90,6 +98,44 @@ public static class AppSettingsService
     public static bool IsEnglish => string.Equals(Current.Language, "en", StringComparison.OrdinalIgnoreCase);
 
     public static event Action? ThemeOrLanguageChanged;
+    public static event Action? AppearanceChanged;
+
+    public static void NotifyAppearanceChanged(bool save = true)
+    {
+        if (save) Save();
+        AppearanceChanged?.Invoke();
+    }
+
+    public static string SaveCustomBackgroundCopy(string sourcePath)
+    {
+        var dir = Path.GetDirectoryName(SettingsPath)!;
+        Directory.CreateDirectory(dir);
+        string ext = Path.GetExtension(sourcePath);
+        if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
+        foreach (var old in Directory.GetFiles(dir, "custom_bg.*"))
+        {
+            try { File.Delete(old); } catch { }
+        }
+        string dest = Path.Combine(dir, "custom_bg" + ext.ToLowerInvariant());
+        File.Copy(sourcePath, dest, overwrite: true);
+        Current.CustomBgPath = dest;
+        NotifyAppearanceChanged(true);
+        return dest;
+    }
+
+    public static void ClearCustomBackground()
+    {
+        var dir = Path.GetDirectoryName(SettingsPath)!;
+        if (Directory.Exists(dir))
+        {
+            foreach (var old in Directory.GetFiles(dir, "custom_bg.*"))
+            {
+                try { File.Delete(old); } catch { }
+            }
+        }
+        Current.CustomBgPath = "";
+        NotifyAppearanceChanged(true);
+    }
 
     public static string T(string th, string en) => IsEnglish ? en : th;
 

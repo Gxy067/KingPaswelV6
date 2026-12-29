@@ -1,4 +1,4 @@
-# KingPaswel v2.6.0
+# KingPaswel v2.7.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -40,6 +40,8 @@
 - **ISLC / Standby List Cleaner (Auto Purge)** — ล้าง Standby Memory List ของ Windows อัตโนมัติเมื่อ RAM ว่างต่ำกว่าเกณฑ์ (`1/2/4/6 GB`) ช่วยลด Micro-stutter ใน FiveM และเกม Open-World
 - **Multi-DNS Race (`Cloudflare` / `Google` / `Quad9` / `OpenDNS`)** — กดปุ่มเดียวแข่ง Ping พร้อมกัน 4 เจ้าและแนะนำ/สลับไปตัวที่เร็วที่สุดให้อัตโนมัติ
 - **Windows Update & Microsoft Store Quick Pause** — สวิตช์พักอัปเดตชั่วคราว 7 วันและปิดอัปเดต Store อัตโนมัติตอนเล่นเกม
+- **Backup & Restore Point Manager** — แท็บที่ 2 ในหน้า `Cleanup & Backup` ดู/กู้คืน/ลบรายการใน `backup.json`, จัดการไฟล์สำเนา `backups/*.json`, ดูขนาด Shadow Storage บนไดรฟ์ C:, สร้าง/ลบ System Restore Points เก่าเพื่อคืนพื้นที่ และเปิด `rstrui.exe` ได้ทันที
+- **Glass Mode & Custom Background** — ในหน้า `Settings` เปิดโหมดโปร่งใส/เบลอพื้นหลังหน้าต่าง (`Blur` / `Acrylic` พร้อมปรับความทึบ) หรือใส่ภาพพื้นหลังส่วนตัวพร้อมปรับความชัด/ความเบลอ/โหมดขยายได้สด ๆ
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)
