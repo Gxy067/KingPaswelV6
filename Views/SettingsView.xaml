@@ -210,24 +210,46 @@
                 </Grid>
             </Border>
 
-            <!-- 4B. BACKGROUND SYSTEM TRAY & ADMIN -->
+            <!-- 4B. BACKGROUND SYSTEM TRAY, AUTO STARTUP & TIMER RESTORE -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
-                <Grid>
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="TxtBgRunHdr" Text="ทำงานเบื้องหลัง &amp; บังคับ Run as Administrator" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
-                            <Border Margin="9,0,0,0" Background="#13251B" BorderBrush="#22C55E"
-                                    BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
-                                <TextBlock Text="ADMIN REQUIRED" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80" FontFamily="{StaticResource MonoFont}"/>
-                            </Border>
+                <StackPanel>
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TxtBgRunHdr" Text="ทำงานเบื้องหลัง &amp; บังคับ Run as Administrator" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <Border Margin="9,0,0,0" Background="#13251B" BorderBrush="#22C55E"
+                                        BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                    <TextBlock Text="ADMIN REQUIRED" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80" FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtBgRunSub" Text="แสดงไอคอน KingPaswel ใน System Tray ตลอดเวลา และย่อลงเบื้องหลังเมื่อกดปิด (X) · คลิกขวาที่ไอคอนเพื่อ Exit"
+                                       FontSize="12" Foreground="#989FB5" Margin="0,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <TextBlock x:Name="TxtBgRunSub" Text="แสดงไอคอน KingPaswel ใน System Tray ตลอดเวลา และย่อลงเบื้องหลังเมื่อกดปิด (X) · คลิกขวาที่ไอคอนเพื่อ Exit"
-                                   FontSize="12" Foreground="#989FB5" Margin="0,3,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <ToggleButton x:Name="TglKeepInTray" Style="{StaticResource KingPaswelToggle}"
-                                  HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglKeepInTray_Click"/>
-                </Grid>
+                        <ToggleButton x:Name="TglKeepInTray" Style="{StaticResource KingPaswelToggle}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglKeepInTray_Click"/>
+                    </Grid>
+                    <Border Height="1" Background="#1E212E" Margin="0,12"/>
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+                            <TextBlock x:Name="TxtAutoStartHdr" Text="รันพร้อม Windows อัตโนมัติ (แบบเงียบลง Tray)" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TxtAutoStartSub" Text="สร้าง Task Scheduler (High Privileges) เปิด KingPaswel อัตโนมัติตอนเข้าสู่ระบบโดยไม่เด้ง UAC"
+                                       FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleButton x:Name="TglAutoStart" Style="{StaticResource KingPaswelToggle}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglAutoStart_Click"/>
+                    </Grid>
+                    <Border Height="1" Background="#1E212E" Margin="0,12"/>
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+                            <TextBlock x:Name="TxtRestoreTimerHdr" Text="คืนค่า Timer Resolution 0.5 ms อัตโนมัติเมื่อเปิดโปรแกรม" FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TxtRestoreTimerSub" Text="คงความแม่นยำ Timer 0.5 ms + ISLC Auto Purge ทำงานทันทีหลังรีสตาร์ตเครื่อง"
+                                       FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleButton x:Name="TglRestoreTimer" Style="{StaticResource KingPaswelToggle}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglRestoreTimer_Click"/>
+                    </Grid>
+                </StackPanel>
             </Border>
 
             <!-- 4C. EMBEDDED CPU TEMPERATURE SENSOR (LibreHardwareMonitor / PawnIO) -->

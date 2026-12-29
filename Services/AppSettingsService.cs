@@ -27,7 +27,10 @@ public class AppSettingsData
     public bool StandbyAutoPurge { get; set; } = false;
     public int StandbyThresholdMb { get; set; } = 2048;
     public bool KeepRunningInTray { get; set; } = true;
+    public bool AutoRestoreTimerOnStart { get; set; } = false;
+    public bool PerGameProfilesEnabled { get; set; } = true;
     public bool EnableCpuHardwareSensor { get; set; } = true;
+    public List<GameProfileRule> GameProfiles { get; set; } = GameProfileService.CreateDefaultRules();
     // Glass Mode & Custom Background (v2.7.0)
     public bool GlassModeEnabled { get; set; } = false;
     public double WindowOpacity { get; set; } = 0.94;

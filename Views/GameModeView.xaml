@@ -1,0 +1,306 @@
+<UserControl x:Class="KingPaswel.Views.GameModeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+    <Grid Margin="18,10,18,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock x:Name="TxtEyebrow" Text="GAMING ENGINE // AUTO PROFILES" FontSize="10" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock x:Name="TxtTitle" Text="Game Mode &amp; Latency" FontSize="26" FontWeight="Bold"
+                           Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
+            </StackPanel>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                    Background="#141620" BorderBrush="#2A2E3F" BorderThickness="1" CornerRadius="10" Padding="12,6">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="DotActiveGame" Width="8" Height="8" Fill="#6B7280" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="TxtActiveSession" Text="Idle — Watching enabled profiles" FontSize="11.5"
+                               Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Tab Selector -->
+        <Border Grid.Row="1" Background="#101118" BorderBrush="#232634" BorderThickness="1"
+                CornerRadius="12" Padding="8" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="TabBtnProfiles" Content="Per-Game Profiles" Tag="profiles"
+                        Style="{StaticResource PrimaryAmberButton}" Height="33" Padding="14,0" FontSize="11.5"
+                        Margin="0,0,6,0" Click="TabBtn_Click"/>
+                <Button x:Name="TabBtnKiller" Content="Process Killer" Tag="killer"
+                        Style="{StaticResource DarkGlassButton}" Height="33" Padding="14,0" FontSize="11.5"
+                        Margin="0,0,6,0" Click="TabBtn_Click"/>
+                <Button x:Name="TabBtnDrivers" Content="Drivers &amp; USB/Audio" Tag="drivers"
+                        Style="{StaticResource DarkGlassButton}" Height="33" Padding="14,0" FontSize="11.5"
+                        Click="TabBtn_Click"/>
+            </StackPanel>
+        </Border>
+
+        <!-- TAB 1: PER-GAME PROFILES -->
+        <Grid x:Name="PanelProfiles" Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#11131B" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="12" Padding="14,11" Margin="0,0,0,10">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtProfMasterTitle" Text="เปิดใช้ Per-Game Auto Profile Switcher"
+                                   FontSize="13.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                        <TextBlock x:Name="TxtProfMasterSub" Text="เปิดเกม → ตั้ง Priority / Affinity / 0.5ms / Power Plan / ปิดแอพเบื้องหลัง · ปิดเกม → คืนค่าเดิมอัตโนมัติ"
+                                   FontSize="11" Foreground="#949AB0" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <ToggleButton x:Name="TglProfilesMaster" Style="{StaticResource KingPaswelToggle}"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglProfilesMaster_Click"/>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ProfilesList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#0F1016" BorderBrush="#212432" BorderThickness="1"
+                                    CornerRadius="12" Padding="14,11" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid Grid.Row="0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                                        BorderThickness="0.8" CornerRadius="6" Padding="7,1.5" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ProcessNames}" FontSize="10" Foreground="{DynamicResource AmberLightBrush}"
+                                                               FontFamily="{StaticResource MonoFont}" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding SummaryText}" FontSize="11" Foreground="#94A3B8" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Button Content="✕" Width="28" Height="28" Padding="0" Margin="0,0,10,0"
+                                                    Style="{StaticResource DarkGlassButton}" FontSize="11"
+                                                    Tag="{Binding}" Click="BtnRemoveRule_Click" ToolTip="ลบโปรไฟล์นี้"/>
+                                            <ToggleButton Style="{StaticResource KingPaswelToggle}"
+                                                          IsChecked="{Binding Enabled, Mode=TwoWay}"
+                                                          Click="RuleOption_Changed"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <WrapPanel Grid.Row="1" Margin="0,9,0,0">
+                                        <CheckBox Content="No Core 0" Style="{StaticResource KingPaswelCheckBox}"
+                                                  IsChecked="{Binding AvoidCore0, Mode=TwoWay}" Margin="0,0,14,4" Click="RuleOption_Changed"/>
+                                        <CheckBox Content="Timer 0.5 ms" Style="{StaticResource KingPaswelCheckBox}"
+                                                  IsChecked="{Binding ForceTimerHalfMs, Mode=TwoWay}" Margin="0,0,14,4" Click="RuleOption_Changed"/>
+                                        <CheckBox Content="HighPerf Plan" Style="{StaticResource KingPaswelCheckBox}"
+                                                  IsChecked="{Binding SwitchHighPerfPlan, Mode=TwoWay}" Margin="0,0,14,4" Click="RuleOption_Changed"/>
+                                        <CheckBox Content="Kill BG Apps" Style="{StaticResource KingPaswelCheckBox}"
+                                                  IsChecked="{Binding KillBackgroundApps, Mode=TwoWay}" Margin="0,0,14,4" Click="RuleOption_Changed"/>
+                                        <CheckBox Content="Auto-Restore" Style="{StaticResource KingPaswelCheckBox}"
+                                                  IsChecked="{Binding RestoreOnExit, Mode=TwoWay}" Margin="0,0,0,4" Click="RuleOption_Changed"/>
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Add custom game rule -->
+            <Border Grid.Row="2" Background="#10121A" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="12" Padding="12,10" Margin="0,8,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TxtNewGameName" Grid.Column="0" Background="#090A0F" Foreground="#FFFFFF"
+                             BorderBrush="#2C3042" BorderThickness="1" Height="32" Padding="8,0"
+                             VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="Game Name (e.g. Apex Legends)"/>
+                    <TextBox x:Name="TxtNewGameProc" Grid.Column="1" Background="#090A0F" Foreground="#FFFFFF"
+                             BorderBrush="#2C3042" BorderThickness="1" Height="32" Padding="8,0"
+                             VerticalContentAlignment="Center" Margin="0,0,8,0" ToolTip="Process Name (e.g. r5apex)"/>
+                    <Button x:Name="BtnAddRule" Grid.Column="2" Content="+ Add Game" Style="{StaticResource PrimaryAmberButton}"
+                            Height="32" Padding="14,0" FontSize="11.5" Click="BtnAddRule_Click"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- TAB 2: PROCESS KILLER / GAME MODE FREEZE -->
+        <Grid x:Name="PanelKiller" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="#11131B" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtKillerSummary" Text="กด 'สแกนโปรเซส' เพื่อค้นหาแอพเบื้องหลังที่กิน RAM/CPU"
+                                   FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                        <TextBlock x:Name="TxtKillerStatus" Text="ป้องกันการปิดโปรเซสสำคัญของ Windows และ Anti-Cheat อัตโนมัติ"
+                                   FontSize="11" Foreground="#949AB0" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnScanBg" Content="Rescan" Style="{StaticResource DarkGlassButton}"
+                                Height="32" Padding="12,0" FontSize="11" Margin="0,0,6,0" Click="BtnScanBg_Click"/>
+                        <Button x:Name="BtnRelaunchBg" Content="Relaunch (0)" Style="{StaticResource DarkGlassButton}"
+                                Height="32" Padding="12,0" FontSize="11" Margin="0,0,6,0" Click="BtnRelaunchBg_Click"/>
+                        <Button x:Name="BtnKillSelected" Content="Kill Selected" Style="{StaticResource PrimaryAmberButton}"
+                                Height="32" Padding="14,0" FontSize="11.5" Click="BtnKillSelected_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="KillerList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#0F1016" BorderBrush="#202330" BorderThickness="1"
+                                    CornerRadius="10" Padding="12,9" Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Grid.Column="0" Style="{StaticResource KingPaswelCheckBox}"
+                                              IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,12,0"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FriendlyName}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding MetaText}" FontSize="10.8" Foreground="#8E95AB"
+                                                   FontFamily="{StaticResource MonoFont}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Background="#171923" BorderBrush="#2A2D3E" BorderThickness="1"
+                                            CornerRadius="7" Padding="10,4" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding RamText}" FontSize="11.5" FontWeight="Bold"
+                                                   Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- TAB 3: DRIVERS & USB/AUDIO LATENCY -->
+        <Grid x:Name="PanelDrivers" Grid.Row="2" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Switches row -->
+            <UniformGrid Grid.Row="0" Columns="2" Margin="0,0,0,10">
+                <Border Background="#11131B" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="12" Padding="14,11" Margin="0,0,5,0">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="TxtUsbSuspendHdr" Text="ปิด USB Selective Suspend" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TxtUsbSuspendSub" Text="ลดอาการเมาส์หลุด / คีย์บอร์ดหน่วง / หูฟังตัดตอนเล่นเกม" FontSize="10.8" Foreground="#949AB0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleButton x:Name="TglUsbSuspend" Style="{StaticResource KingPaswelToggle}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglUsbSuspend_Click"/>
+                    </Grid>
+                </Border>
+                <Border Background="#11131B" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="12" Padding="14,11" Margin="5,0,0,0">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock x:Name="TxtAudioLatHdr" Text="Audio Low-Latency (MMCSS)" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock x:Name="TxtAudioLatSub" Text="เพิ่ม Priority ให้เธรดเสียง ลดอาการเสียงแตก/กระตุกใน FiveM" FontSize="10.8" Foreground="#949AB0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleButton x:Name="TglAudioLat" Style="{StaticResource KingPaswelToggle}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglAudioLat_Click"/>
+                    </Grid>
+                </Border>
+            </UniformGrid>
+
+            <!-- USB Polling Rate Live Tester -->
+            <Border Grid.Row="1" Background="#0D1018" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                    CornerRadius="12" Padding="14,12" Margin="0,0,0,10"
+                    Cursor="Cross" MouseMove="PollingPad_MouseMove">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtPollHdr" Text="USB / Mouse Polling Rate Tester (เลื่อนเมาส์วนในกรอบนี้)" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}"/>
+                        <TextBlock x:Name="TxtDriverStatus" Text="ลองขยับเมาส์เร็ว ๆ เป็นวงกลมในกรอบนี้เพื่อวัดค่า Polling Rate จริง (Hz)" FontSize="11" Foreground="#9AA2B8" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="LIVE" FontSize="9.5" Foreground="#7E869E" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtPollLive" Text="0 Hz" FontSize="18" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,14,0">
+                            <TextBlock Text="PEAK" FontSize="9.5" Foreground="{DynamicResource AmberBrush}" HorizontalAlignment="Right" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtPollPeak" Text="0 Hz" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                        </StackPanel>
+                        <Button x:Name="BtnPollReset" Content="Reset" Style="{StaticResource DarkGlassButton}" Height="30" Padding="11,0" FontSize="10.5" Click="BtnPollReset_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Driver Audit Table -->
+            <Border Grid.Row="2" Background="#0D0E14" BorderBrush="#232634" BorderThickness="1" CornerRadius="14" Padding="12,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock x:Name="TxtDriverListHdr" Text="ไดรเวอร์หลัก (GPU / LAN / Audio / USB)" FontSize="12" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                        <Button x:Name="BtnScanDrivers" Content="Scan Drivers" Style="{StaticResource DarkGlassButton}"
+                                HorizontalAlignment="Right" Height="28" Padding="12,0" FontSize="10.5" Click="BtnScanDrivers_Click"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="DriversList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#10121A" BorderBrush="#1E212E" BorderThickness="1"
+                                            CornerRadius="8" Padding="10,7" Margin="0,0,0,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="82"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="150"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="84"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="#171A24" CornerRadius="5" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Category}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}"
+                                                           HorizontalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DeviceName}" FontSize="12" Foreground="#FFFFFF" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Provider}" FontSize="10" Foreground="#888FA6"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding Version}" FontSize="11" Foreground="#CBD5E1"
+                                                       VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding DateText}" FontSize="11" Foreground="#94A3B8"
+                                                       VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding StatusNote}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{Binding StatusColor}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

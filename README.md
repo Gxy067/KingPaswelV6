@@ -1,4 +1,4 @@
-# KingPaswel v3.5.4
+# KingPaswel v3.6.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -18,6 +18,11 @@
 - **Power Plan** — สลับแผนพลังงาน `KINGPASWEL` / `KINGPASWEL Low`
 - **Timer Resolution** — เรียก `NtSetTimerResolution` ปรับเป็น `0.5 ms` ได้จริงขณะเปิดโปรแกรม
 - **Cleanup & Memory** — สแกนและล้างไฟล์ขยะ 7 หมวด (Temp, Crash dumps, Windows Logs, Thumbnail cache, Recycle Bin, Game/AMD Shader Cache, Browser Cache) + ปุ่มคืนแรม
+- **Game Mode & Latency (v3.6.0)** — ครบ 3 แท็บ:
+  - **Per-Game Auto Profile Switcher** — ตั้งโปรไฟล์แยกเกม (FiveM / Valorant / CS2 / GTA V / PUBG หรือเพิ่มเอง) เปิดเกมแล้วปรับ Priority + No Core 0 + Timer `0.5 ms` + HighPerf Plan + ปิดแอพเบื้องหลังอัตโนมัติ และคืนค่าเดิมเมื่อปิดเกม
+  - **Process Killer / Game Mode Freeze** — ปิดแอพกิน RAM เบื้องหลังก่อนเล่นเกม (ปลอดภัย ไม่แตะโปรเซสระบบ/Anti-Cheat) พร้อมปุ่ม **Relaunch** เปิดกลับหลังเล่นจบ
+  - **Drivers & USB/Audio Latency Checker** — ตรวจสอบเวอร์ชันไดรเวอร์ `GPU`/`LAN`/`Audio`/`USB`, สวิตช์ปิด **USB Selective Suspend**, สวิตช์ **MMCSS Audio Low-Latency**, และ **USB Polling Rate Tester (Hz)** แบบเรียลไทม์
+- **Auto Run on Windows Startup + Restore Timer 0.5 ms** — รันพร้อม Windows แบบเงียบลง System Tray (`--minimized` ผ่าน Task Scheduler High Privileges) และคืนค่า Timer `0.5 ms` อัตโนมัติหลังรีสตาร์ตเครื่อง
 - **System Log (Live Per-Item)** — แสดง Log ครบทุกตัวแบบเรียลไทม์ทั้งตอนเปิดโปรแกรม, กด `Apply selected`, `One-Click Profiles`, และ `QUICK BOOST` (สลับมาหน้า Log ให้อัตโนมัติ) พร้อมป้ายสี `OK` / `ON` / `SKIP` / `FAIL` / `DNS` / `RAM`, ช่องค้นหา, ตัวกรองหมวด และปุ่ม `Copy` / `Export .txt`
 - **Interactive UI** — แสงสปอตไลต์ตามเมาส์, เอฟเฟกต์ Hover Lift & Glow ทุกการ์ด และเสียงคลิกนุ่ม ๆ เปิด/ปิดได้จากปุ่มลำโพงมุมขวาบน
 - **Run as Administrator ในตัว** — กดที่ป้าย `USER • READY` / `ADMIN ↗` มุมซ้ายล่างเพื่อเปิดโปรแกรมใหม่ด้วยสิทธิ์ Admin ทันที

@@ -7,6 +7,7 @@ public partial class App : Application
 {
     public static string? ScreenshotDir { get; private set; }
     public static string? SelfTestReportPath { get; private set; }
+    public static bool StartMinimized { get; private set; }
 
     private Mutex? _singleMutex;
     private EventWaitHandle? _wakeEvent;
@@ -20,6 +21,8 @@ public partial class App : Application
                 ScreenshotDir = e.Args[i + 1];
             else if (e.Args[i] == "--selftest" && i + 1 < e.Args.Length)
                 SelfTestReportPath = e.Args[i + 1];
+            else if (e.Args[i] == "--minimized")
+                StartMinimized = true;
         }
 
         // Single-instance guard so relaunching brings up the window hidden in System Tray

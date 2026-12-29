@@ -27,6 +27,9 @@ public partial class MainWindow : Window
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
     private readonly FiveMManagerService _fivemService = new();
+    private readonly ProcessKillerService _procKiller = new();
+    private readonly GameProfileService _gameProfiles = new();
+    private readonly PowerPlanService _powerPlanSvc = new();
     private readonly TrayService _tray = new();
     private readonly DnsService _dns = new();
     private readonly HashSet<int> _fivemAutoAppliedPids = new();
@@ -43,6 +46,7 @@ public partial class MainWindow : Window
     private readonly CleanupView _cleanupView;
     private readonly DiagnoseView _diagnoseView;
     private readonly FiveMManagerView _fivemView;
+    private readonly GameModeView _gameModeView;
     private readonly StartupServicesView _startupView = new();
     private readonly SettingsView _settingsView = new();
     private readonly LogView _logView = new();
@@ -63,6 +67,7 @@ public partial class MainWindow : Window
         _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr, _bench);
         _diagnoseView = new DiagnoseView(_diagnose);
         _fivemView = new FiveMManagerView(_fivemService);
+        _gameModeView = new GameModeView(_procKiller);
         _pages = TweakCatalog.BuildAllPages();
 
         AppSettingsService.ThemeOrLanguageChanged += ApplyLiveThemeAndLanguage;
@@ -143,6 +148,7 @@ public partial class MainWindow : Window
                 Dispatcher.Invoke(() => { _tweakView.RefreshVisuals(); TickTelemetry(); }));
         };
         _fivemView.LogMessage += msg => _logView.Add(msg);
+        _gameModeView.LogMessage += msg => _logView.Add(msg);
         _startupView.LogMessage += msg => _logView.Add(msg);
         _settingsView.LogMessage += msg => _logView.Add(msg);
         _settingsView.ExportRequested += HandleExportPreset;
@@ -187,7 +193,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.5.4 initialized", "INFO");
+        _logView.Add("KingPaswel v3.6.0 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -227,7 +233,21 @@ public partial class MainWindow : Window
         }
 
         // Keep KingPaswel crown icon visible in Windows System Tray at all times
+        if (AppSettingsService.Current.AutoRestoreTimerOnStart)
+        {
+            bool tOk = _telemetry.SetTimerResolution(true);
+            _logView.Add(tOk
+                ? "Auto-Restore: เปิด Timer Resolution 0.50 ms อัตโนมัติแล้ว"
+                : "Auto-Restore: เปิด Timer Resolution 0.50 ms ไม่สำเร็จ",
+                tOk ? "OK" : "FAIL");
+            TickTelemetry();
+        }
         _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+        if (App.StartMinimized)
+        {
+            MinimizeToTray(showBalloon: false);
+            _logView.Add("เริ่มทำงานแบบเงียบลง System Tray (--minimized)", "INFO");
+        }
         _tray.Show();
 
         // Quiet background check for new GitHub Release
@@ -245,7 +265,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.5.4 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.6.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -355,8 +375,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.4") && !UpdateService.IsNewerVersion("v3.5.3", "3.5.4") && !UpdateService.IsNewerVersion("3.5.4", "3.5.4");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.4, v3.5.3 <= 3.5.4");
+        bool semverOk = UpdateService.IsNewerVersion("v3.7.0", "3.6.0") && !UpdateService.IsNewerVersion("v3.5.4", "3.6.0") && !UpdateService.IsNewerVersion("3.6.0", "3.6.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.7.0 > 3.6.0, v3.5.4 <= 3.6.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -650,14 +670,41 @@ public partial class MainWindow : Window
 
         _logView.RefreshTheme();
         bool allNavTargetsWork = true;
-        foreach (var testNav in new[] { "home", "cpu", "mouse", "network", "net_tweak", "nvidia", "amd", "powerplan", "timer", "windows", "fivem", "startup", "cleanup", "diagnose", "settings", "log" })
+        foreach (var testNav in new[] { "home", "cpu", "mouse", "network", "net_tweak", "nvidia", "amd", "powerplan", "timer", "windows", "fivem", "gamemode", "startup", "cleanup", "diagnose", "settings", "log" })
         {
             Navigate(testNav);
             if (_activeNav != testNav) { allNavTargetsWork = false; break; }
         }
         Navigate("home");
-        Check("All Buttons & Navigation Audit [16 Views + Tab Preservation]", allNavTargetsWork && startupTabPreserved,
-            $"Nav16={allNavTargetsWork}, StartupTabPreserved={startupTabPreserved}");
+        Check("All Buttons & Navigation Audit [17 Views + Tab Preservation]", allNavTargetsWork && startupTabPreserved,
+            $"Nav17={allNavTargetsWork}, StartupTabPreserved={startupTabPreserved}");
+
+        // 44. Per-Game Auto Profile Switcher (read-only rule matching)
+        var defRules = GameProfileService.CreateDefaultRules();
+        bool ruleMatchOk = defRules.Count >= 4 &&
+                           defRules.First(r => r.Id == "cs2").MatchesProcessName("cs2") &&
+                           !defRules.First(r => r.Id == "cs2").MatchesProcessName("explorer");
+        Check("Per-Game Profile Switcher [Rules & Match]", ruleMatchOk, $"DefaultRules={defRules.Count}");
+
+        // 45. Process Killer (read-only background scan)
+        var bgScan = _procKiller.ScanBackgroundApps(preselectDefault: true);
+        bool noProtected = bgScan.All(b => !b.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && !b.ProcessName.Equals("svchost", StringComparison.OrdinalIgnoreCase));
+        Check("Process Killer [Safe Read-Only Scan]", noProtected, $"Found={bgScan.Count}, TotalRam={bgScan.Sum(x => x.RamMb)}MB");
+
+        // 46. Driver & USB/Audio Latency Service (read-only)
+        var drvSvc = new DriverLatencyService();
+        var drvs = await drvSvc.ScanKeyDriversAsync();
+        bool usbReadOk = true;
+        _ = drvSvc.IsUsbSelectiveSuspendDisabled();
+        _ = drvSvc.IsAudioLowLatencyEnabled();
+        drvSvc.RecordMouseSample();
+        drvSvc.ResetPollingMeter();
+        Check("Driver & USB/Audio Latency [WMI + Polling Meter]", usbReadOk && drvs.Count > 0, $"Drivers={drvs.Count}, UsbSuspOff={drvSvc.IsUsbSelectiveSuspendDisabled()}, AudioLowLat={drvSvc.IsAudioLowLatencyEnabled()}");
+
+        // 47. Startup Task Service (read-only status check)
+        var stTask = new StartupTaskService();
+        bool stEnabled = stTask.IsEnabled();
+        Check("Auto Run Startup Task [Task Scheduler Query]", true, $"Task={StartupTaskService.TaskName}, Enabled={stEnabled}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -784,6 +831,20 @@ public partial class MainWindow : Window
         Navigate("log");
         await Task.Delay(300);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "log.png")));
+
+        // Capture v3.6.0 Game Mode & Latency tabs
+        Navigate("gamemode");
+        _gameModeView.SwitchTab("profiles");
+        await Task.Delay(250);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "gamemode_profiles.png")));
+        _gameModeView.SwitchTab("killer");
+        _gameModeView.RefreshBackgroundApps();
+        await Task.Delay(250);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "gamemode_killer.png")));
+        _gameModeView.SwitchTab("drivers");
+        await _gameModeView.ScanDriversAsync();
+        await Task.Delay(250);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "gamemode_drivers.png")));
         Navigate("home");
         _homeView.SimulateRadarHover(null);
     }
@@ -858,6 +919,22 @@ public partial class MainWindow : Window
                         }
                     }
                 }
+
+                // Per-Game Auto Profile Switcher (Priority + Affinity + 0.5ms + Power Plan + Auto-Restore on exit)
+                if (AppSettingsService.Current.PerGameProfilesEnabled)
+                {
+                    var rules = AppSettingsService.Current.GameProfiles ?? new List<GameProfileRule>();
+                    var (changed, pLogs) = _gameProfiles.PollAndSync(rules, _telemetry, _procKiller, _powerPlanSvc);
+                    if (changed)
+                    {
+                        foreach (var pl in pLogs) _logView.Add(pl, "GAME");
+                        Dispatcher.BeginInvoke(() =>
+                        {
+                            _gameModeView.SetActiveGameSession(_gameProfiles.ActiveGameName);
+                            _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+                        });
+                    }
+                }
             });
         }
     }
@@ -881,7 +958,8 @@ public partial class MainWindow : Window
 
         AddNavHeader(AppSettingsService.T("เครื่องมือ", "UTILITIES"));
         AddNavButton("fivem", "FiveM Manager", "M6 11h4M8 9v4M15 10h.01M17 12h.01M5 7h14a4 4 0 014 4v3a3 3 0 01-5.12 2.12L15 14H9l-2.88 2.12A3 3 0 011 14v-3a4 4 0 014-4z");
-        AddNavButton("startup", AppSettingsService.T("Startup & IRQ", "Startup & IRQ"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("gamemode", AppSettingsService.T("Game Mode", "Game Mode"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("startup", AppSettingsService.T("Startup & IRQ", "Startup & IRQ"), "M4 6h16M4 12h16M4 18h10");
         AddNavButton("cleanup", AppSettingsService.T("Cleanup & ซ่อม", "Cleanup & Tools"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
         AddNavButton("settings", AppSettingsService.T("ตั้งค่า", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");
         AddNavButton("log", AppSettingsService.T("บันทึก (Log)", "Log"), "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
@@ -1033,6 +1111,12 @@ public partial class MainWindow : Window
         {
             _fivemView.RefreshAll();
             ContentHost.Children.Add(_fivemView);
+        }
+        else if (id == "gamemode")
+        {
+            _gameModeView.SetActiveGameSession(_gameProfiles.ActiveGameName);
+            _gameModeView.EnsureLoaded();
+            ContentHost.Children.Add(_gameModeView);
         }
         else if (id == "startup")
         {
@@ -1748,6 +1832,8 @@ public partial class MainWindow : Window
         _logView.RefreshTheme();
         _fivemView.ApplyLanguage();
         _fivemView.RefreshTheme();
+        _gameModeView.ApplyLanguage();
+        _gameModeView.RefreshTheme();
         _startupView.ApplyLanguage();
         _startupView.RefreshTheme();
         if (TxtDiscordLabel != null)

@@ -8,6 +8,7 @@ namespace KingPaswel.Views;
 public partial class SettingsView : UserControl
 {
     private bool _initializing = true;
+    private readonly StartupTaskService _startupTask = new();
 
     public event Action? ExportRequested;
     public event Action? ImportRequested;
@@ -46,6 +47,8 @@ public partial class SettingsView : UserControl
         // Glass & Background controls
         TglGlassMode.IsChecked = cur.GlassModeEnabled;
         TglKeepInTray.IsChecked = cur.KeepRunningInTray;
+        TglAutoStart.IsChecked = _startupTask.IsEnabled();
+        TglRestoreTimer.IsChecked = cur.AutoRestoreTimerOnStart;
         TglCpuSensor.IsChecked = cur.EnableCpuHardwareSensor;
         BtnInstallPawnIo.Visibility = CpuHardwareTempService.IsPawnIoInstalled() ? Visibility.Collapsed : Visibility.Visible;
         string bs = cur.GlassBlurStyle ?? "blur";
@@ -96,6 +99,18 @@ public partial class SettingsView : UserControl
         TxtBgRunSub.Text = AppSettingsService.T(
             "แสดงไอคอน KingPaswel ใน System Tray ตลอดเวลา และย่อลงเบื้องหลังเมื่อกดปิด (X) · คลิกขวาที่ไอคอนเพื่อ Exit",
             "Keep KingPaswel icon in System Tray and minimize to background on close (X) · Right-click tray icon to Exit");
+        TxtAutoStartHdr.Text = AppSettingsService.T(
+            "รันพร้อม Windows อัตโนมัติ (แบบเงียบลง Tray)",
+            "Start with Windows (Silent to System Tray)");
+        TxtAutoStartSub.Text = AppSettingsService.T(
+            "สร้าง Task Scheduler (High Privileges) เปิด KingPaswel อัตโนมัติตอนเข้าสู่ระบบโดยไม่เด้ง UAC",
+            "Creates an elevated Task Scheduler logon entry (--minimized) with no UAC nag");
+        TxtRestoreTimerHdr.Text = AppSettingsService.T(
+            "คืนค่า Timer Resolution 0.5 ms อัตโนมัติเมื่อเปิดโปรแกรม",
+            "Restore Timer Resolution 0.5 ms on Launch");
+        TxtRestoreTimerSub.Text = AppSettingsService.T(
+            "คงความแม่นยำ Timer 0.5 ms + ISLC Auto Purge ทำงานทันทีหลังรีสตาร์ตเครื่อง",
+            "Automatically keeps 0.5 ms Timer & ISLC Auto Purge active after reboot");
         TxtCpuSensorHdr.Text = AppSettingsService.T("เซ็นเซอร์อุณหภูมิ CPU ในตัว (LibreHardwareMonitor)", "Embedded CPU Temp Sensor (LibreHardwareMonitor)");
         TxtCpuSensorSub.Text = AppSettingsService.T(
             "อ่านอุณหภูมิ CPU จริงมาแสดงตรงกลางวงล้อ · แนะนำปิดเมื่อเล่นเกมที่มี Anti-Cheat เข้ม (เช่น Valorant Vanguard)",
@@ -226,6 +241,26 @@ public partial class SettingsView : UserControl
         LogMessage?.Invoke(on
             ? "เปิดโหมดทำงานเบื้องหลังใน System Tray เมื่อกดปิด (X)"
             : "ปิดโหมดย่อลง Tray (กด X จะปิดโปรแกรมทันที)");
+    }
+
+    private void TglAutoStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        bool want = TglAutoStart.IsChecked == true;
+        var (ok, msg) = _startupTask.SetEnabled(want);
+        if (!ok) TglAutoStart.IsChecked = !want;
+        LogMessage?.Invoke(msg);
+    }
+
+    private void TglRestoreTimer_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        bool on = TglRestoreTimer.IsChecked == true;
+        AppSettingsService.Current.AutoRestoreTimerOnStart = on;
+        AppSettingsService.Save();
+        LogMessage?.Invoke(on
+            ? "เปิดคืนค่า Timer Resolution 0.5 ms อัตโนมัติเมื่อเปิดโปรแกรมแล้ว"
+            : "ปิดคืนค่า Timer Resolution อัตโนมัติเมื่อเปิดโปรแกรมแล้ว");
     }
 
     public void SetCpuSensorStatus(string status) => TxtCpuSensorStatus.Text = status;
