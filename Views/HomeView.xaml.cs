@@ -62,13 +62,11 @@ public partial class HomeView : UserControl
 
         TxtGpuPct.Text = $"{s.GpuPercent}%";
         TxtGpuVram.Text = $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
-        TxtGpuTemp.Text = s.GpuTempC.HasValue ? $"{s.GpuTempC.Value}°C" : "";
-        TxtGpuTemp.ToolTip = string.IsNullOrEmpty(s.GpuTempSource) ? null : $"Source: {s.GpuTempSource}";
-        TxtGpuTemp.Foreground = TempBrush(s.GpuTempC);
+        TxtGpuTemp.Visibility = Visibility.Collapsed;
         TxtGpuName.Text = s.GpuName;
         BarGpu.Value = s.GpuPercent;
 
-        // Thermal & Throttle Status Pill
+        // Thermal & Throttle Status Pill (hidden in normal state; shown only on critical throttle warning)
         UpdateThermalBadge(s);
 
         string freeTxt = s.DiskFreeGb < 10 ? $"{s.DiskFreeGb:0.0} GB free" : $"{s.DiskFreeGb:0} GB free";
@@ -84,9 +82,8 @@ public partial class HomeView : UserControl
         Radar.RamPercent = s.RamPercent;
         Radar.RamSubText = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
         Radar.GpuPercent = s.GpuPercent;
-        Radar.GpuSubText = s.GpuTempC.HasValue
-            ? $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB · {s.GpuTempC}°C"
-            : $"{s.GpuUsedGb:0.0} / {s.GpuTotalGb:0.#} GB";
+        Radar.GpuSubText = $"{s.GpuUsedGb:0.0} / {s.GpuTotalGb:0.#} GB";
+        Radar.GpuTempC = s.GpuTempC;
         Radar.DiskPercent = s.DiskPercent;
         Radar.DiskSubText = $"{s.SystemDriveLetter} {freeTxt}";
 
@@ -151,29 +148,25 @@ public partial class HomeView : UserControl
 
     private void UpdateThermalBadge(TelemetrySnapshot s)
     {
-        var (bg, bd, fg, txt) = s.ThrottleState switch
+        // Only show top badge when actively throttling or critically hot; normal GPU °C lives inside the Radar center
+        if (s.ThrottleState != "THROTTLE" && s.ThrottleState != "HOT")
         {
-            "THROTTLE" => (
+            ThermalBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ThermalBadge.Visibility = Visibility.Visible;
+        var (bg, bd, fg, txt) = s.ThrottleState == "THROTTLE"
+            ? (
                 System.Windows.Media.Color.FromRgb(0x3B, 0x11, 0x11),
                 System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44),
                 System.Windows.Media.Color.FromRgb(0xFC, 0xA5, 0xA5),
-                "⚠ THROTTLE"),
-            "HOT" => (
+                "⚠ THROTTLE")
+            : (
                 System.Windows.Media.Color.FromRgb(0x33, 0x1D, 0x0A),
                 System.Windows.Media.Color.FromRgb(0xF9, 0x73, 0x16),
                 System.Windows.Media.Color.FromRgb(0xFD, 0xBA, 0x74),
-                $"HOT {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C"),
-            "WARM" => (
-                System.Windows.Media.Color.FromRgb(0x2B, 0x24, 0x0B),
-                System.Windows.Media.Color.FromRgb(0xEA, 0xB3, 0x08),
-                System.Windows.Media.Color.FromRgb(0xFD, 0xE0, 0x47),
-                $"WARM {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C"),
-            _ => (
-                System.Windows.Media.Color.FromRgb(0x13, 0x25, 0x1B),
-                System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E),
-                System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80),
-                FormatOkTemps(s))
-        };
+                $"HOT {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C");
 
         ThermalBadge.Background = new System.Windows.Media.SolidColorBrush(bg);
         ThermalBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(bd);
@@ -182,17 +175,6 @@ public partial class HomeView : UserControl
         ThermalBadge.ToolTip = string.IsNullOrEmpty(s.GpuTempSource)
             ? s.ThrottleReason
             : $"{s.ThrottleReason} | GPU Sensor: {s.GpuTempSource}";
-    }
-
-    private static string FormatOkTemps(TelemetrySnapshot s)
-    {
-        if (s.CpuTempC.HasValue && s.GpuTempC.HasValue)
-            return $"CPU {s.CpuTempC}°C · GPU {s.GpuTempC}°C";
-        if (s.GpuTempC.HasValue)
-            return $"GPU {s.GpuTempC}°C";
-        if (s.CpuTempC.HasValue)
-            return $"CPU {s.CpuTempC}°C";
-        return $"PERF {s.CpuPerfPercent}%";
     }
 
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();

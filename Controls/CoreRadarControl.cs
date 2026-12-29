@@ -36,6 +36,10 @@ public class CoreRadarControl : FrameworkElement
         DependencyProperty.Register(nameof(GpuSubText), typeof(string), typeof(CoreRadarControl),
             new FrameworkPropertyMetadata("0 / 0 GB", FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty GpuTempCProperty =
+        DependencyProperty.Register(nameof(GpuTempC), typeof(int?), typeof(CoreRadarControl),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty DiskPercentProperty =
         DependencyProperty.Register(nameof(DiskPercent), typeof(int), typeof(CoreRadarControl),
             new FrameworkPropertyMetadata(0, OnValueChanged));
@@ -51,6 +55,7 @@ public class CoreRadarControl : FrameworkElement
     public string RamSubText { get => (string)GetValue(RamSubTextProperty); set => SetValue(RamSubTextProperty, value); }
     public int GpuPercent { get => (int)GetValue(GpuPercentProperty); set => SetValue(GpuPercentProperty, value); }
     public string GpuSubText { get => (string)GetValue(GpuSubTextProperty); set => SetValue(GpuSubTextProperty, value); }
+    public int? GpuTempC { get => (int?)GetValue(GpuTempCProperty); set => SetValue(GpuTempCProperty, value); }
     public int DiskPercent { get => (int)GetValue(DiskPercentProperty); set => SetValue(DiskPercentProperty, value); }
     public string DiskSubText { get => (string)GetValue(DiskSubTextProperty); set => SetValue(DiskSubTextProperty, value); }
 
@@ -336,7 +341,7 @@ public class CoreRadarControl : FrameworkElement
         dc.PushOpacity(_centerFade);
         dc.PushTransform(new ScaleTransform(_centerScale, _centerScale, cx, cy));
 
-        double pctYOffset = _hoveredSector != null ? 0.72 : 0.66;
+        double pctYOffset = (_hoveredSector != null || GpuTempC.HasValue) ? 0.73 : 0.66;
         var pctFt = new FormattedText($"{displayPct}%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             UiBold, Math.Max(26, size * 0.145), new SolidColorBrush(_hoveredSector != null ? focusLight : Colors.White), dpi);
         dc.DrawText(pctFt, new Point(cx - pctFt.Width / 2.0, cy - pctFt.Height * pctYOffset));
@@ -344,7 +349,7 @@ public class CoreRadarControl : FrameworkElement
         // Focus badge pill under percentage
         var pillW = size * (_hoveredSector != null ? 0.30 : 0.28);
         var pillH = size * 0.056;
-        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.052, pillW, pillH);
+        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.044, pillW, pillH);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb((byte)(40 + anyHover * 25), focusAccent.R, focusAccent.G, focusAccent.B)),
             new Pen(new SolidColorBrush(Color.FromArgb((byte)(145 + anyHover * 65), focusAccent.R, focusAccent.G, focusAccent.B)), 1.0),
             pillRect, pillH / 2.0, pillH / 2.0);
@@ -353,16 +358,48 @@ public class CoreRadarControl : FrameworkElement
             MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(focusLight), dpi);
         dc.DrawText(loadFt, new Point(cx - loadFt.Width / 2.0, pillRect.Y + (pillH - loadFt.Height) / 2.0));
 
-        // Detail subtitle below pill when hovering a specific quadrant
-        if (!string.IsNullOrEmpty(focusSub))
+        // Bottom line inside center core: GPU temperature badge (on default / GPU hover) or quadrant subtitle
+        if (_hoveredSector == null && GpuTempC.HasValue)
+        {
+            DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.017, size, dpi, GpuTempC.Value, $"GPU {GpuTempC.Value}°C");
+        }
+        else if (_hoveredSector == "gpu" && GpuTempC.HasValue)
+        {
+            var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                MonoTf, Math.Max(7.5, size * 0.019), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+            dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.012));
+            DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.047, size, dpi, GpuTempC.Value, $"{GpuTempC.Value}°C");
+        }
+        else if (!string.IsNullOrEmpty(focusSub))
         {
             var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 MonoTf, Math.Max(7.5, size * 0.020), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
-            dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.014));
+            dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.016));
         }
 
         dc.Pop();
         dc.Pop();
+    }
+
+    private static void DrawCenterTempBadge(DrawingContext dc, double cx, double y, double size, double dpi, int tempC, string text)
+    {
+        Color tc = tempC >= 90 ? Color.FromRgb(248, 113, 113)
+                 : tempC >= 80 ? Color.FromRgb(251, 146, 60)
+                 : tempC >= 68 ? Color.FromRgb(250, 204, 21)
+                 : Color.FromRgb(74, 222, 128);
+
+        var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            MonoTf, Math.Max(8, size * 0.021), new SolidColorBrush(tc), dpi);
+        double dotSize = size * 0.012;
+        double gap = size * 0.012;
+        double totalW = dotSize + gap + ft.Width;
+        double startX = cx - totalW / 2.0;
+
+        // Subtle glowing indicator dot + crisp degree text
+        var dotPt = new Point(startX + dotSize / 2.0, y + ft.Height / 2.0);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, tc.R, tc.G, tc.B)), null, dotPt, dotSize * 0.95, dotSize * 0.95);
+        dc.DrawEllipse(new SolidColorBrush(tc), null, dotPt, dotSize * 0.45, dotSize * 0.45);
+        dc.DrawText(ft, new Point(startX + dotSize + gap, y));
     }
 
     private (string label, string sub, Color accent, Color light) GetFocusMeta(KingPaswel.Services.AccentTheme th) =>

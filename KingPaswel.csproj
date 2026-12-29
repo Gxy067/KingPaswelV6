@@ -13,7 +13,7 @@
     <ApplicationIcon>Assets\kingpaswel.ico</ApplicationIcon>
     <ApplicationManifest Condition="'$(UseTestManifest)' != 'true'">app.manifest</ApplicationManifest>
     <ApplicationManifest Condition="'$(UseTestManifest)' == 'true'">app.test.manifest</ApplicationManifest>
-    <Version>3.3.0</Version>
+    <Version>3.3.1</Version>
     <Product>KingPaswel</Product>
   </PropertyGroup>
 
