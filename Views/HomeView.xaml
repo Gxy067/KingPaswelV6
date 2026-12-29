@@ -54,6 +54,9 @@
                             <TextBlock Text="TWEAKS" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource DarkGlassButton}" Height="34" Padding="13,0" Margin="0,0,8,0" Click="BtnDiagnose_Click" ToolTip="Smart Diagnose &amp; Health Score (0–100)">
+                        <TextBlock Text="DIAGNOSE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                    </Button>
                     <Button Style="{StaticResource DarkGlassButton}" Height="34" Padding="13,0" Margin="0,0,8,0" Click="BtnBenchmark_Click" ToolTip="Before / After Quick Benchmark">
                         <TextBlock Text="BENCH" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
                     </Button>

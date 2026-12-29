@@ -13,6 +13,7 @@ public partial class HomeView : UserControl
     public event Action? TweaksRequested;
     public event Action? LogRequested;
     public event Action? BenchmarkRequested;
+    public event Action? DiagnoseRequested;
     public event Action<string>? ProfileRequested;
     public event Action<bool>? AutoBoostToggled;
     public event Action? BoostGameRequested;
@@ -161,6 +162,7 @@ public partial class HomeView : UserControl
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();
     private void BtnTweaks_Click(object sender, RoutedEventArgs e) => TweaksRequested?.Invoke();
     private void BtnBenchmark_Click(object sender, RoutedEventArgs e) => BenchmarkRequested?.Invoke();
+    private void BtnDiagnose_Click(object sender, RoutedEventArgs e) => DiagnoseRequested?.Invoke();
     private void BtnLog_Click(object sender, RoutedEventArgs e) => LogRequested?.Invoke();
     private void BtnProfEsports_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("esports");
     private void BtnProfBalanced_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("balanced");

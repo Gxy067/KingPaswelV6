@@ -1,4 +1,4 @@
-# KingPaswel v2.8.0
+# KingPaswel v2.9.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -45,6 +45,7 @@
 - **GPU & NIC Interrupt Affinity Tool** — แท็บที่ 3 ในหน้า `Startup, Services & IRQ` ดูและย้าย IRQ ของการ์ดจอ / การ์ดแลนออกจาก `Core 0` พร้อมสวิตช์ `MSI Mode` เพื่อลด frametime spike
 - **CPU / GPU Temperature & Throttle Monitor** — แสดงอุณหภูมิจริง (`°C`), คล็อกจริง (PDH `% Processor Performance`) และป้ายแจ้งเตือน `TEMP OK` / `WARM` / `HOT` / `⚠ THROTTLE` บนหน้า `Dashboard`
 - **Before / After Quick Benchmark** — แท็บที่ 3 ในหน้า `Cleanup & Backup` (และปุ่ม `BENCH` บน Dashboard) กดวัด `RAM ว่าง`, `Timer Jitter`, `DNS Ping (1.1.1.1)` และจำนวนโปรเซสเบื้องหลัง เก็บเทียบก่อนและหลังปรับทวีคชัดเจน
+- **Smart Diagnose & Health Score (0–100) + Fix All** — ปุ่ม `DIAGNOSE` บน Dashboard วิเคราะห์ทั้งเครื่อง 9 มิติ (`Power Plan`, `Timer`, `RAM/Standby`, `พื้นที่ C:`, `อุณหภูมิ/Throttle`, `IRQ บน Core 0`, `DNS Race`, `Startup Apps`, `Restore Points`) เรียงตามตัวการที่กระทบมากที่สุด พร้อมปุ่ม `Fix All Recommended`
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly StandbyMemoryService _standby = new();
     private readonly BackupManagerService _backupMgr = new();
     private readonly BenchmarkService _bench;
+    private readonly SmartDiagnoseService _diagnose;
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
     private readonly HomeView _homeView = new();
     private readonly TweakPageView _tweakView = new();
     private readonly CleanupView _cleanupView;
+    private readonly DiagnoseView _diagnoseView;
     private readonly FiveMManagerView _fivemView;
     private readonly StartupServicesView _startupView = new();
     private readonly SettingsView _settingsView = new();
@@ -54,7 +56,9 @@ public partial class MainWindow : Window
         AppSettingsService.ApplyFont(AppSettingsService.Current.FontId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
         _bench = new BenchmarkService(_standby, _dns);
+        _diagnose = new SmartDiagnoseService(_telemetry, _cleanup, _standby, _dns);
         _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr, _bench);
+        _diagnoseView = new DiagnoseView(_diagnose);
         _fivemView = new FiveMManagerView(_fivemService);
         _pages = TweakCatalog.BuildAllPages();
 
@@ -69,7 +73,23 @@ public partial class MainWindow : Window
             Navigate("cleanup");
             _cleanupView.SwitchTab("bench");
         };
+        _homeView.DiagnoseRequested += () => Navigate("diagnose");
         _homeView.LogRequested += () => Navigate("log");
+
+        _diagnoseView.BackRequested += () => Navigate("home");
+        _diagnoseView.LogMessage += msg => _logView.Add(msg);
+        _diagnoseView.StateChanged += () =>
+        {
+            _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+            TickTelemetry();
+        };
+        _diagnoseView.NavigateRequested += target =>
+        {
+            if (target == "cleanup") { Navigate("cleanup"); _cleanupView.SwitchTab("cleanup"); }
+            else if (target == "backup") { Navigate("cleanup"); _cleanupView.SwitchTab("backup"); }
+            else if (target == "startup") { Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("apps"); }
+            else if (target == "irq") { Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("irq"); }
+        };
         _homeView.ProfileRequested += HandleOneClickProfile;
         _homeView.AutoBoostToggled += on =>
         {
@@ -129,7 +149,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.8.0 initialized");
+        _logView.Add("KingPaswel v2.9.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -178,7 +198,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.8.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.9.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -288,8 +308,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.9.0", "2.8.0") && !UpdateService.IsNewerVersion("v2.7.1", "2.8.0") && !UpdateService.IsNewerVersion("2.8.0", "2.8.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.9.0 > 2.8.0, v2.7.1 <= 2.8.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.0.0", "2.9.0") && !UpdateService.IsNewerVersion("v2.8.0", "2.9.0") && !UpdateService.IsNewerVersion("2.9.0", "2.9.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.0.0 > 2.9.0, v2.8.0 <= 2.9.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -457,6 +477,11 @@ public partial class MainWindow : Window
         Check("Quick Benchmark [4 Real Metrics]", bSnap.FreeRamMb > 0 && bSnap.BackgroundProcs > 0 && bSnap.TimerAvgMs > 0,
             $"RAM={bSnap.FreeRamMb:N0}MB, TimerJit={bSnap.TimerJitterMs:0.00}ms, Ping={bSnap.DnsPingMs:0.0}ms, Procs={bSnap.BackgroundProcs}");
 
+        // 29. Verify Smart Diagnose & Health Score (9 dimensions)
+        var diagRep = await _diagnose.RunFullDiagnoseAsync();
+        Check("Smart Diagnose [9-Metric Score]", diagRep.Findings.Count == 9 && diagRep.Score >= 0 && diagRep.Score <= 100,
+            $"Score={diagRep.Score}/100 ({diagRep.Grade}), Crit={diagRep.CriticalCount}, Warn={diagRep.WarningCount}, Fixable={diagRep.AutoFixableCount}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -507,6 +532,11 @@ public partial class MainWindow : Window
         _startupView.SwitchTab("irq");
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "irq.png")));
+
+        Navigate("diagnose");
+        await _diagnoseView.RunScanAsync();
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "diagnose.png")));
     }
 
     private void TickTelemetry()
@@ -741,6 +771,12 @@ public partial class MainWindow : Window
         if (id == "home")
         {
             ContentHost.Children.Add(_homeView);
+        }
+        else if (id == "diagnose")
+        {
+            ContentHost.Children.Add(_diagnoseView);
+            if (string.IsNullOrWhiteSpace(App.ScreenshotDir))
+                _diagnoseView.EnsureScanned();
         }
         else if (id == "fivem")
         {
@@ -1086,6 +1122,7 @@ public partial class MainWindow : Window
             FontFamily = liveUiFf;
         UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
         _homeView.RefreshTheme();
+        _diagnoseView.RefreshTheme();
         _tweakView.RefreshTheme();
         _cleanupView.RefreshTheme();
         _fivemView.ApplyLanguage();
