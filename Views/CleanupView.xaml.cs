@@ -369,10 +369,19 @@ public partial class CleanupView : UserControl
                 "ยืนยันการลบ", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
-        var (_, msg) = await _backupMgr.DeleteRestorePointAsync(seq);
-        TxtRpNote.Text = msg;
-        LogMessage?.Invoke(msg);
-        await RefreshBackupTabAsync();
+        var btn = sender as Button;
+        if (btn != null) btn.IsEnabled = false;
+        try
+        {
+            var (_, msg) = await _backupMgr.DeleteRestorePointAsync(seq);
+            TxtRpNote.Text = msg;
+            LogMessage?.Invoke(msg);
+            await RefreshBackupTabAsync();
+        }
+        finally
+        {
+            if (btn != null) btn.IsEnabled = true;
+        }
     }
 
     private void BtnOpenRstrui_Click(object sender, RoutedEventArgs e)
@@ -403,10 +412,22 @@ public partial class CleanupView : UserControl
         var (_, _, msg) = _backupMgr.RestoreAllEntries();
         TxtBackupStatus.Text = msg;
         LogMessage?.Invoke(msg);
+        RefreshBackupJsonAndSnapshots();
         BackupsChanged?.Invoke();
     }
 
-    private void BtnOpenBackupDir_Click(object sender, RoutedEventArgs e) => _backupMgr.OpenBackupFolder();
+    private void BtnOpenBackupDir_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _backupMgr.OpenBackupFolder();
+            LogMessage?.Invoke("เปิดโฟลเดอร์ Backup เรียบร้อยแล้ว");
+        }
+        catch (Exception ex)
+        {
+            LogMessage?.Invoke($"เปิดโฟลเดอร์ Backup ไม่สำเร็จ: {ex.Message}");
+        }
+    }
 
     private void BtnRestoreEntry_Click(object sender, RoutedEventArgs e)
     {

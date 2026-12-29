@@ -43,7 +43,10 @@ public partial class LogView : UserControl
         BtnClearLog.Content = AppSettingsService.T("ล้างบันทึก", "Clear");
         TxtSearchHint.Text = AppSettingsService.T("ค้นหา Log...", "Search log...");
         UpdateCounts();
+        UpdateFilterVisuals();
     }
+
+    public void RefreshTheme() => UpdateFilterVisuals();
 
     public void SetFilter(string level)
     {

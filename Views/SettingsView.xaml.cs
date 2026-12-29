@@ -247,8 +247,12 @@ public partial class SettingsView : UserControl
         try
         {
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://pawnio.eu/") { UseShellExecute = true });
+            LogMessage?.Invoke("เปิดหน้าดาวน์โหลด PawnIO (https://pawnio.eu/) แล้ว");
         }
-        catch { }
+        catch (Exception ex)
+        {
+            LogMessage?.Invoke($"เปิดหน้าดาวน์โหลด PawnIO ไม่สำเร็จ: {ex.Message}");
+        }
     }
 
     private void BtnExport_Click(object sender, RoutedEventArgs e) => ExportRequested?.Invoke();

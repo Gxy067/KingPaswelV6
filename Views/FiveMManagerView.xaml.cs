@@ -344,6 +344,9 @@ public partial class FiveMManagerView : UserControl
     {
         var (_, msg) = _extras.RestoreGraphicsBackup();
         TxtGfxFeedback.Text = msg;
+        TxtGfxPath.Text = _extras.HasOriginalBackup
+            ? $"{_extras.SettingsXmlPath}  (มี Backup แล้ว)"
+            : _extras.SettingsXmlPath;
         LogMessage?.Invoke(msg);
     }
 
@@ -380,6 +383,8 @@ public partial class FiveMManagerView : UserControl
         {
             _servers.Remove(entry);
             PersistServers();
+            TxtPingHint.Text = $"ลบเซิร์ฟเวอร์ [{entry.Name}] แล้ว";
+            LogMessage?.Invoke($"ลบเซิร์ฟเวอร์ออกจากรายการ Ping: {entry.Name} ({entry.Address})");
         }
     }
 
@@ -387,16 +392,37 @@ public partial class FiveMManagerView : UserControl
     {
         if (sender is Button btn && btn.Tag is ServerPingEntry entry)
         {
-            await _extras.PingServerAsync(entry);
-            LogMessage?.Invoke($"Server Ping [{entry.Name}]: {entry.StatusText}");
+            btn.IsEnabled = false;
+            try
+            {
+                await _extras.PingServerAsync(entry);
+                LogMessage?.Invoke($"Server Ping [{entry.Name}]: {entry.StatusText}");
+            }
+            finally
+            {
+                btn.IsEnabled = true;
+            }
         }
     }
 
     private async void BtnPingAll_Click(object sender, RoutedEventArgs e)
     {
+        if (_servers.Count == 0)
+        {
+            TxtPingHint.Text = "ยังไม่มีเซิร์ฟเวอร์ในรายการ — เพิ่ม IP หรือ Domain ก่อนกดเช็ก";
+            return;
+        }
         BtnPingAll.IsEnabled = false;
-        await Task.WhenAll(_servers.Select(s => _extras.PingServerAsync(s)));
-        BtnPingAll.IsEnabled = true;
-        LogMessage?.Invoke($"เช็ก Ping ครบ {_servers.Count} เซิร์ฟเวอร์แล้ว");
+        try
+        {
+            TxtPingHint.Text = $"กำลังเช็ก Ping {_servers.Count} เซิร์ฟเวอร์...";
+            await Task.WhenAll(_servers.Select(s => _extras.PingServerAsync(s)));
+            TxtPingHint.Text = $"เช็ก Ping ครบ {_servers.Count} เซิร์ฟเวอร์แล้ว";
+            LogMessage?.Invoke($"เช็ก Ping ครบ {_servers.Count} เซิร์ฟเวอร์แล้ว");
+        }
+        finally
+        {
+            BtnPingAll.IsEnabled = true;
+        }
     }
 }

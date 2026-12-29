@@ -377,7 +377,20 @@ public partial class TweakPageView : UserControl
                     bool turnOn = section.SelectButtonText != "Clear all";
                     var allItems = section.Groups.SelectMany(g => g.Items).ToList();
                     if (turnOn && allItems.All(i => i.IsEnabled)) turnOn = false;
-                    foreach (var it in allItems) it.IsEnabled = turnOn;
+                    foreach (var grpInSec in section.Groups)
+                    {
+                        bool anyExcl = grpInSec.Items.Any(i => i.IsMutuallyExclusive);
+                        if (turnOn && anyExcl)
+                        {
+                            for (int idx = 0; idx < grpInSec.Items.Count; idx++)
+                                grpInSec.Items[idx].IsEnabled = idx == 0;
+                        }
+                        else
+                        {
+                            foreach (var it in grpInSec.Items) it.IsEnabled = turnOn;
+                        }
+                    }
+                    ToggleClicked?.Invoke(turnOn);
                     RefreshVisuals();
                 };
                 Grid.SetColumn(btnSel, 2);
@@ -500,7 +513,17 @@ public partial class TweakPageView : UserControl
         {
             e.Handled = true;
             bool on = master.IsChecked == true;
-            foreach (var it in grp.Items) it.IsEnabled = on;
+            bool anyExcl = grp.Items.Any(i => i.IsMutuallyExclusive);
+            if (on && anyExcl)
+            {
+                for (int idx = 0; idx < grp.Items.Count; idx++)
+                    grp.Items[idx].IsEnabled = idx == 0;
+            }
+            else
+            {
+                foreach (var it in grp.Items) it.IsEnabled = on;
+            }
+            ToggleClicked?.Invoke(on);
             RefreshVisuals();
         };
 

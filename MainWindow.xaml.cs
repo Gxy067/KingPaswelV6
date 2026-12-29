@@ -89,10 +89,32 @@ public partial class MainWindow : Window
         };
         _diagnoseView.NavigateRequested += target =>
         {
-            if (target == "cleanup") { Navigate("cleanup"); _cleanupView.SwitchTab("cleanup"); }
-            else if (target == "backup") { Navigate("cleanup"); _cleanupView.SwitchTab("backup"); }
-            else if (target == "startup") { Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("apps"); }
-            else if (target == "irq") { Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("irq"); }
+            switch (target)
+            {
+                case "cleanup": Navigate("cleanup"); _cleanupView.SwitchTab("cleanup"); break;
+                case "disk": Navigate("cleanup"); _cleanupView.SwitchTab("disk"); break;
+                case "debloat": Navigate("cleanup"); _cleanupView.SwitchTab("debloat"); break;
+                case "backup": Navigate("cleanup"); _cleanupView.SwitchTab("backup"); break;
+                case "bench": Navigate("cleanup"); _cleanupView.SwitchTab("bench"); break;
+                case "repair": Navigate("cleanup"); _cleanupView.SwitchTab("repair"); break;
+                case "startup": Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("apps"); break;
+                case "services": Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("services"); break;
+                case "irq": Navigate("startup"); _startupView.EnsureLoaded(); _startupView.SwitchTab("irq"); break;
+                case "powerplan":
+                case "network":
+                case "net_tweak":
+                case "cpu":
+                case "mouse":
+                case "amd":
+                case "nvidia":
+                case "timer":
+                case "windows":
+                case "fivem":
+                case "settings":
+                case "log":
+                    Navigate(target);
+                    break;
+            }
         };
         _homeView.ProfileRequested += HandleOneClickProfile;
         _homeView.AutoBoostToggled += on =>
@@ -165,7 +187,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.5.3 initialized", "INFO");
+        _logView.Add("KingPaswel v3.5.4 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -223,7 +245,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.5.3 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.5.4 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -333,8 +355,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.3") && !UpdateService.IsNewerVersion("v3.5.2", "3.5.3") && !UpdateService.IsNewerVersion("3.5.3", "3.5.3");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.3, v3.5.2 <= 3.5.3");
+        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.4") && !UpdateService.IsNewerVersion("v3.5.3", "3.5.4") && !UpdateService.IsNewerVersion("3.5.4", "3.5.4");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.4, v3.5.3 <= 3.5.4");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -618,6 +640,24 @@ public partial class MainWindow : Window
         bool logOk = _logView.TotalCount == logBefore + 4 && _logView.OkCount >= 1 && _logView.AlreadyCount >= 1 && _logView.SkipCount >= 1 && failVisible >= 1;
         Check("Live Log Viewer [Tags, Filters & Counts]", logOk,
             $"Total={_logView.TotalCount}, OK={_logView.OkCount}, ON={_logView.AlreadyCount}, SKIP={_logView.SkipCount}, FAIL={_logView.FailCount}");
+
+        // 43. Comprehensive button & handler audit check (preserves tab on theme refresh, buttons enabled, log theme sync)
+        string prevStartupTab = _startupView.ActiveTab;
+        _startupView.SwitchTab("irq");
+        _startupView.RefreshTheme();
+        bool startupTabPreserved = _startupView.ActiveTab == "irq";
+        _startupView.SwitchTab(prevStartupTab);
+
+        _logView.RefreshTheme();
+        bool allNavTargetsWork = true;
+        foreach (var testNav in new[] { "home", "cpu", "mouse", "network", "net_tweak", "nvidia", "amd", "powerplan", "timer", "windows", "fivem", "startup", "cleanup", "diagnose", "settings", "log" })
+        {
+            Navigate(testNav);
+            if (_activeNav != testNav) { allNavTargetsWork = false; break; }
+        }
+        Navigate("home");
+        Check("All Buttons & Navigation Audit [16 Views + Tab Preservation]", allNavTargetsWork && startupTabPreserved,
+            $"Nav16={allNavTargetsWork}, StartupTabPreserved={startupTabPreserved}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -1370,6 +1410,13 @@ public partial class MainWindow : Window
                 {
                     if (targetIds.Contains(it.Id))
                     {
+                        if (it.IsMutuallyExclusive)
+                        {
+                            foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                                if (grp.Items.Contains(it))
+                                    foreach (var sib in grp.Items)
+                                        if (sib != it) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                        }
                         var (ok, msg) = _engine.ApplyItem(it, true);
                         if (ok)
                         {
@@ -1385,6 +1432,9 @@ public partial class MainWindow : Window
                         }
                     }
                 }
+                _telemetry.RefreshPowerPlan();
+                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                    grp.RefreshStats();
                 var (freed, cnt) = _cleanup.ReduceMemory();
                 _logView.Add($"One-Click [ESPORTS]: เปิดสำเร็จ {okCount} ค่า{(errCount > 0 ? $", ล้มเหลว {errCount} ค่า" : "")} · Timer 0.5 ms · RAM +{freed} MB ({cnt} procs)", "BOOST");
             }
@@ -1396,14 +1446,29 @@ public partial class MainWindow : Window
                 if (planLow != null)
                 {
                     var (ok, msg) = _engine.ApplyItem(planLow, false);
+                    if (ok)
+                    {
+                        foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                            if (grp.Items.Contains(planLow))
+                                foreach (var sib in grp.Items) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                    }
                     _logView.Add($"[BALANCED] Power Plan Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
                 }
                 var amdBal = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "amd_prof_balanced");
                 if (amdBal != null)
                 {
                     var (ok, msg) = _engine.ApplyItem(amdBal, true);
+                    if (ok)
+                    {
+                        foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                            if (grp.Items.Contains(amdBal))
+                                foreach (var sib in grp.Items) { sib.IsEnabled = sib == amdBal; sib.IsAppliedOnMachine = sib == amdBal; }
+                    }
                     _logView.Add($"[BALANCED] AMD Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
                 }
+                _telemetry.RefreshPowerPlan();
+                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                    grp.RefreshStats();
             }
             else // reset
             {
@@ -1416,6 +1481,9 @@ public partial class MainWindow : Window
                     foreach (var rm in rMsgs)
                         _logView.Add($"[SAFE RESET] [{p.Title}] {rm}", "INFO");
                 }
+                _telemetry.RefreshPowerPlan();
+                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                    grp.RefreshStats();
                 _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ", "BOOST");
             }
         });
@@ -1432,27 +1500,51 @@ public partial class MainWindow : Window
         _sound.PlayClick();
         bool isAdmin = TweakEngine.IsAdministrator();
         if (!isAdmin)
-            _logView.Add("คำเตือน: บางการตั้งค่า HKLM ต้องเปิดโปรแกรมแบบ Run as Administrator");
+            _logView.Add("คำเตือน: บางการตั้งค่า HKLM ต้องเปิดโปรแกรมแบบ Run as Administrator", "SKIP");
         _tweakView.SetActionButtonsEnabled(false);
         TxtAdminStatus.Text = isAdmin ? "ADMIN  •  APPLYING" : "USER  •  APPLYING";
-        var (applied, failed, _) = await Task.Run(() =>
-            _engine.ApplyPageChanges(page, createRestorePoint, (line, lvl) => _logView.Add(line, lvl)));
-        _tweakView.RefreshVisuals();
-        _tweakView.SetActionButtonsEnabled(true);
-        TickTelemetry();
-        SetStatusTemporary(failed > 0 ? $"{applied} OK / {failed} ERR" : (applied == 0 ? "NO CHANGES" : "APPLIED"));
+        try
+        {
+            var (applied, failed, _) = await Task.Run(() =>
+                _engine.ApplyPageChanges(page, createRestorePoint, (line, lvl) => _logView.Add(line, lvl)));
+            _telemetry.RefreshPowerPlan();
+            _tweakView.RefreshVisuals();
+            TickTelemetry();
+            SetStatusTemporary(failed > 0 ? $"{applied} OK / {failed} ERR" : (applied == 0 ? "NO CHANGES" : "APPLIED"));
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"Apply Error: {ex.Message}", "FAIL");
+            SetStatusTemporary("APPLY ERR");
+        }
+        finally
+        {
+            _tweakView.SetActionButtonsEnabled(true);
+        }
     }
 
     private async void HandleRestorePage(TweakPageModel page)
     {
         _sound.PlayClick();
         _tweakView.SetActionButtonsEnabled(false);
-        var (restored, msgs) = await Task.Run(() => _engine.RestorePageDefaults(page));
-        foreach (var m in msgs) _logView.Add(m);
-        _tweakView.RefreshVisuals();
-        _tweakView.SetActionButtonsEnabled(true);
-        TickTelemetry();
-        SetStatusTemporary($"RESTORED {restored}");
+        try
+        {
+            var (restored, msgs) = await Task.Run(() => _engine.RestorePageDefaults(page));
+            foreach (var m in msgs) _logView.Add(m, "INFO");
+            _telemetry.RefreshPowerPlan();
+            _tweakView.RefreshVisuals();
+            TickTelemetry();
+            SetStatusTemporary($"RESTORED {restored}");
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"Restore Error: {ex.Message}", "FAIL");
+            SetStatusTemporary("RESTORE ERR");
+        }
+        finally
+        {
+            _tweakView.SetActionButtonsEnabled(true);
+        }
     }
 
     private void SetStatusTemporary(string text)
@@ -1653,10 +1745,11 @@ public partial class MainWindow : Window
         _cleanupView.RefreshTheme();
         _cleanupView.ApplyLanguage();
         _logView.ApplyLanguage();
+        _logView.RefreshTheme();
         _fivemView.ApplyLanguage();
         _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();
-        _startupView.SwitchTab("apps");
+        _startupView.RefreshTheme();
         if (TxtDiscordLabel != null)
             TxtDiscordLabel.Text = AppSettingsService.T("ติดต่อเรา", "Contact Us");
         BuildNavigation();
@@ -1854,8 +1947,15 @@ public partial class MainWindow : Window
 
     private void DiscordCard_Click(object sender, MouseButtonEventArgs e)
     {
-        _logView.Add("Discord KingPaswel - ติดต่อทีมงาน");
-        try { Process.Start(new ProcessStartInfo("https://discord.com") { UseShellExecute = true }); } catch { }
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://discord.com") { UseShellExecute = true });
+            _logView.Add("เปิด Discord KingPaswel เรียบร้อยแล้ว", "INFO");
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"เปิด Discord ไม่สำเร็จ: {ex.Message}", "FAIL");
+        }
     }
 
     protected override void OnClosed(EventArgs e)

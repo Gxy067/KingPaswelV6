@@ -55,6 +55,10 @@ public partial class StartupServicesView : UserControl
         ApplyFilter();
     }
 
+    public string ActiveTab => _activeTab;
+
+    public void RefreshTheme() => SwitchTab(_activeTab);
+
     public void SwitchTab(string tab)
     {
         _activeTab = tab;
