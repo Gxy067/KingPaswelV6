@@ -201,7 +201,8 @@ public class TweakEngine
         catch { }
     }
 
-    public (int applied, int failed, List<string> messages) ApplyPageChanges(TweakPageModel page, bool createRestorePoint)
+    public (int applied, int failed, List<string> messages) ApplyPageChanges(
+        TweakPageModel page, bool createRestorePoint, Action<string, string>? onItemLog = null)
     {
         var msgs = new List<string>();
         int applied = 0, failed = 0;
@@ -214,13 +215,17 @@ public class TweakEngine
 
         if (pending.Count == 0)
         {
-            msgs.Add("ไม่มีรายการที่เปลี่ยนแปลง");
+            const string empty = "ไม่มีรายการที่เปลี่ยนแปลง";
+            msgs.Add(empty);
+            onItemLog?.Invoke(empty, "INFO");
             return (0, 0, msgs);
         }
 
         if (createRestorePoint && IsAdministrator())
         {
-            msgs.Add("กำลังสร้าง System Restore Point...");
+            const string rpMsg = "กำลังสร้าง System Restore Point...";
+            msgs.Add(rpMsg);
+            onItemLog?.Invoke(rpMsg, "INFO");
             CreateRestorePoint($"KINGPASWEL - {page.Title}");
         }
 
@@ -233,13 +238,17 @@ public class TweakEngine
                 EvaluateItemState(item, out var d);
                 item.DetailValue = d;
                 applied++;
-                msgs.Add($"{(item.IsEnabled ? "เปิด" : "ปิด")} {item.Title}");
+                string line = $"[{page.Title}] {(item.IsEnabled ? "เปิด" : "ปิด")} {item.Title}{(item.RequireRestart ? " (ต้องรีสตาร์ต)" : "")}";
+                msgs.Add(line);
+                onItemLog?.Invoke(line, "OK");
             }
             else
             {
                 item.IsEnabled = item.IsAppliedOnMachine;
                 failed++;
-                msgs.Add($"ล้มเหลว: {item.Title} ({msg})");
+                string line = $"[{page.Title}] ล้มเหลว: {item.Title} ({msg})";
+                msgs.Add(line);
+                onItemLog?.Invoke(line, "FAIL");
             }
         }
 

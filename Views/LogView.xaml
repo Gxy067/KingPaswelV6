@@ -1,20 +1,27 @@
 <UserControl x:Class="KingPaswel.Views.LogView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ctrl="clr-namespace:KingPaswel.Controls"
              Background="Transparent">
     <Grid Margin="18,10,18,14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,16">
+        <!-- Header -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock x:Name="TxtLogEyebrow" Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                <TextBlock x:Name="TxtLogTitle" Text="System Log" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
+                <TextBlock x:Name="TxtLogEyebrow" Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock x:Name="TxtLogTitle" Text="System Log" FontSize="26" FontWeight="Bold"
+                           Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="BtnCopyLog" Content="Copy" Style="{StaticResource DarkGlassButton}"
+                        Height="30" Padding="12,0" FontSize="11" Margin="0,0,6,0" Click="BtnCopyLog_Click"/>
+                <Button x:Name="BtnExportLog" Content="Export .txt" Style="{StaticResource DarkGlassButton}"
+                        Height="30" Padding="12,0" FontSize="11" Margin="0,0,6,0" Click="BtnExportLog_Click"/>
                 <Button x:Name="BtnClearLog" Content="Clear" Style="{StaticResource DarkGlassButton}"
                         Height="30" Padding="12,0" FontSize="11" Margin="0,0,8,0" Click="BtnClearLog_Click"/>
                 <Border Background="#171923" BorderBrush="#2C3042" BorderThickness="1" CornerRadius="10" Padding="12,5">
@@ -24,28 +31,114 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="1" Background="#0D0E14" BorderBrush="#232634" BorderThickness="1"
-                CornerRadius="16" Padding="18,14">
-            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto">
-                <ItemsControl x:Name="LogList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#1A1C26" BorderThickness="1"
-                                    CornerRadius="9" Padding="10,7" Margin="0,0,0,5">
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.8"
-                                            CornerRadius="6" Padding="7,2" Margin="0,0,12,0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Timestamp}" FontSize="11" Foreground="{DynamicResource AmberLightBrush}"
-                                                   FontFamily="{StaticResource MonoFont}"/>
-                                    </Border>
-                                    <TextBlock Text="{Binding Message}" FontSize="12.5" Foreground="#E4E7F2"
-                                               VerticalAlignment="Center" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+        <!-- Filter & Search Bar -->
+        <Border Grid.Row="1" Background="#101118" BorderBrush="#232634" BorderThickness="1"
+                CornerRadius="12" Padding="10,8" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="220"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="BtnFilterAll" Content="ALL (0)" Tag="ALL"
+                            Style="{StaticResource DarkGlassButton}" Height="28" Padding="10,0" FontSize="10.5"
+                            Margin="0,0,5,0" Click="FilterBtn_Click"/>
+                    <Button x:Name="BtnFilterOk" Content="OK (0)" Tag="OK"
+                            Style="{StaticResource DarkGlassButton}" Height="28" Padding="10,0" FontSize="10.5"
+                            Margin="0,0,5,0" Click="FilterBtn_Click"/>
+                    <Button x:Name="BtnFilterAlready" Content="ALREADY (0)" Tag="ALREADY"
+                            Style="{StaticResource DarkGlassButton}" Height="28" Padding="10,0" FontSize="10.5"
+                            Margin="0,0,5,0" Click="FilterBtn_Click"/>
+                    <Button x:Name="BtnFilterSkip" Content="SKIP (0)" Tag="SKIP"
+                            Style="{StaticResource DarkGlassButton}" Height="28" Padding="10,0" FontSize="10.5"
+                            Margin="0,0,5,0" Click="FilterBtn_Click"/>
+                    <Button x:Name="BtnFilterFail" Content="FAIL (0)" Tag="FAIL"
+                            Style="{StaticResource DarkGlassButton}" Height="28" Padding="10,0" FontSize="10.5"
+                            Click="FilterBtn_Click"/>
+                </StackPanel>
+
+                <!-- Search input -->
+                <Border Grid.Column="2" Background="#0A0B10" BorderBrush="#282B3A" BorderThickness="1" CornerRadius="8" Padding="8,0">
+                    <Grid>
+                        <TextBox x:Name="TxtSearch" Background="Transparent" Foreground="#E4E7F2"
+                                 CaretBrush="{DynamicResource AmberBrush}" BorderThickness="0"
+                                 FontSize="11.5" Height="28" VerticalContentAlignment="Center"
+                                 TextChanged="TxtSearch_TextChanged"/>
+                        <TextBlock x:Name="TxtSearchHint" Text="ค้นหา Log..."
+                                   Foreground="#5E6478" FontSize="11" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" Margin="2,0,0,0"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Virtualized Log Stream -->
+        <Border Grid.Row="2" Background="#0D0E14" BorderBrush="#232634" BorderThickness="1"
+                CornerRadius="16" Padding="12,10">
+            <ListBox x:Name="LogList"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.CanContentScroll="True"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Pixel">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,0,4"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter/>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#0F1016" BorderBrush="#1A1C26" BorderThickness="1"
+                                CornerRadius="8" Padding="9,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{DynamicResource AmberTintBgBrush}"
+                                        BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.8"
+                                        CornerRadius="5" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Timestamp}" FontSize="10.5"
+                                               Foreground="{DynamicResource AmberLightBrush}"
+                                               FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                                <Border Grid.Column="1"
+                                        Background="{Binding TagBg}"
+                                        BorderBrush="{Binding TagBorder}"
+                                        BorderThickness="0.8"
+                                        CornerRadius="5" Padding="6,2" MinWidth="56"
+                                        Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding TagText}" FontSize="9.5" FontWeight="Bold"
+                                               Foreground="{Binding TagFg}"
+                                               HorizontalAlignment="Center"
+                                               FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                                <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="12"
+                                           Foreground="#E4E7F2" VerticalAlignment="Center"
+                                           TextWrapping="Wrap"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </Border>
     </Grid>
 </UserControl>

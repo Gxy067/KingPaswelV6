@@ -1,4 +1,4 @@
-# KingPaswel v3.5.1
+# KingPaswel v3.5.2
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -18,7 +18,7 @@
 - **Power Plan** — สลับแผนพลังงาน `KINGPASWEL` / `KINGPASWEL Low`
 - **Timer Resolution** — เรียก `NtSetTimerResolution` ปรับเป็น `0.5 ms` ได้จริงขณะเปิดโปรแกรม
 - **Cleanup & Memory** — สแกนและล้างไฟล์ขยะ 7 หมวด (Temp, Crash dumps, Windows Logs, Thumbnail cache, Recycle Bin, Game/AMD Shader Cache, Browser Cache) + ปุ่มคืนแรม
-- **System Log** — บันทึกประวัติการทำงานทั้งหมดพร้อมเวลา
+- **System Log (Live Per-Item)** — แสดง Log ครบทุกตัวแบบเรียลไทม์ทั้งตอนเปิดโปรแกรม, กด `Apply selected`, `One-Click Profiles`, และ `QUICK BOOST` (สลับมาหน้า Log ให้อัตโนมัติ) พร้อมป้ายสี `OK` / `ON` / `SKIP` / `FAIL` / `DNS` / `RAM`, ช่องค้นหา, ตัวกรองหมวด และปุ่ม `Copy` / `Export .txt`
 - **Interactive UI** — แสงสปอตไลต์ตามเมาส์, เอฟเฟกต์ Hover Lift & Glow ทุกการ์ด และเสียงคลิกนุ่ม ๆ เปิด/ปิดได้จากปุ่มลำโพงมุมขวาบน
 - **Run as Administrator ในตัว** — กดที่ป้าย `USER • READY` / `ADMIN ↗` มุมซ้ายล่างเพื่อเปิดโปรแกรมใหม่ด้วยสิทธิ์ Admin ทันที
 - **Apply Counter & Warning Banner** — แสดงจำนวนรายการที่ยังไม่บันทึกทั้งบนปุ่ม `Apply selected (N)` และแถบเตือนสีทองอำพัน

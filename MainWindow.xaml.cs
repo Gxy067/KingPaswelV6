@@ -165,7 +165,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.5.1 initialized");
+        _logView.Add("KingPaswel v3.5.2 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -182,7 +182,10 @@ public partial class MainWindow : Window
         ApplyAppearance();
         await Task.Run(() => _engine.RefreshStates(_pages));
         int totalOn = _pages.Sum(p => p.TotalApplied);
-        _logView.Add($"อ่านค่าจาก Windows แล้ว - เปิดอยู่ {totalOn} ค่า");
+        int totalAll = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count();
+        _logView.Add($"อ่านค่าจาก Windows แล้ว — เปิดอยู่ {totalOn} / {totalAll} ค่า", "INFO");
+        var catBreakdown = string.Join(" · ", _pages.Select(p => $"{p.Title} {p.TotalApplied}/{p.Sections.SelectMany(s => s.Groups).Sum(g => g.Items.Count)}"));
+        _logView.Add($"สรุปหมวด: {catBreakdown}", "INFO");
         TickTelemetry();
 
         if (!string.IsNullOrWhiteSpace(App.SelfTestReportPath))
@@ -220,7 +223,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.5.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.5.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -330,8 +333,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.1") && !UpdateService.IsNewerVersion("v3.5.0", "3.5.1") && !UpdateService.IsNewerVersion("3.5.1", "3.5.1");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.1, v3.5.0 <= 3.5.1");
+        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.2") && !UpdateService.IsNewerVersion("v3.5.1", "3.5.2") && !UpdateService.IsNewerVersion("3.5.2", "3.5.2");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.2, v3.5.1 <= 3.5.2");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -596,6 +599,22 @@ public partial class MainWindow : Window
         Check("Quick Boost Confirm Dialog [UI & Summary]", dlgOk,
             $"Pending={qbPending}, AlreadyOn={qbAlreadyOn}, RiskySkipped={qbRisky}, Restart={qbRestart}, AdminWarn={dlgOk}");
 
+        // 42. Verify Live Log Viewer color tags, filter counts & batch insert (read-only)
+        int logBefore = _logView.TotalCount;
+        _logView.AddBatch(new (string message, string? level)[]
+        {
+            ("[CPU] เปิด Win32PrioritySeparation (selftest)", "OK"),
+            ("[CPU] เปิดอยู่แล้ว MMCSS Gaming (selftest)", "ALREADY"),
+            ("[SKIP] [RISKY] Spectre Mitigation (selftest)", "SKIP"),
+            ("[FAIL] Sample Elevation Required (selftest)", "FAIL"),
+        });
+        _logView.SetFilter("FAIL");
+        int failVisible = _logView.Entries.Count;
+        _logView.SetFilter("ALL");
+        bool logOk = _logView.TotalCount == logBefore + 4 && _logView.OkCount >= 1 && _logView.AlreadyCount >= 1 && _logView.SkipCount >= 1 && failVisible >= 1;
+        Check("Live Log Viewer [Tags, Filters & Counts]", logOk,
+            $"Total={_logView.TotalCount}, OK={_logView.OkCount}, ON={_logView.AlreadyCount}, SKIP={_logView.SkipCount}, FAIL={_logView.FailCount}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -707,6 +726,21 @@ public partial class MainWindow : Window
                 enc.Save(fs);
             dlg.Close();
         });
+
+        // Capture enhanced Live Log View with colored tags & filter counts
+        _logView.AddBatch(new (string message, string? level)[]
+        {
+            ("⚡ QUICK BOOST MAX เริ่มทำงาน — เป้าหมาย 302 รายการ", "BOOST"),
+            ("[CPU] เปิด MMCSS Gaming Priority (1/79)", "OK"),
+            ("[Network] เปิดอยู่แล้ว TCPNoDelay (2/79)", "ALREADY"),
+            ("[SKIP] [RISKY] Spectre / Meltdown Mitigation", "SKIP"),
+            ("DNS Race: Google 8.8.8.8 (4.9 ms) -> WINNER", "DNS"),
+            ("RAM Trim +1,240 MB (48 procs) · Standby Purge OK", "RAM"),
+        });
+        Navigate("log");
+        await Task.Delay(300);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "log.png")));
+        Navigate("home");
         _homeView.SimulateRadarHover(null);
     }
 
@@ -1017,10 +1051,29 @@ public partial class MainWindow : Window
         _homeView.SetQuickBoostBusy(true, AppSettingsService.T("กำลังบูสต์...", "BOOSTING..."));
         SetStatusTemporary("BOOSTING...");
 
+        // Auto-open System Log so user watches every single tweak applied live!
+        Navigate("log");
+
+        // Build lookup map: TweakItem -> Page Title
+        var pageTitleByItem = new Dictionary<TweakItem, string>();
+        foreach (var pg in _pages)
+            foreach (var it in pg.Sections.SelectMany(s => s.Groups).SelectMany(g => g.Items))
+                pageTitleByItem[it] = pg.Title;
+
+        var riskyItems = _pages
+            .SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items)
+            .Where(i => i.IsRisky)
+            .ToList();
+
+        _logView.Add(AppSettingsService.T(
+            $"⚡ QUICK BOOST MAX เริ่มทำงาน — เป้าหมาย {targets.Count} รายการ (เปิดใหม่ {pendingPreview}, เปิดอยู่แล้ว {alreadyOnPreview}, ข้ามค่าเสี่ยง {riskyItems.Count})",
+            $"⚡ QUICK BOOST MAX started — {targets.Count} targets ({pendingPreview} new, {alreadyOnPreview} already ON, {riskyItems.Count} risky skipped)"),
+            "BOOST");
+
         try
         {
             if (!isAdmin)
-                _logView.Add("QUICK BOOST: ไม่ใช่สิทธิ์ Admin — บางค่า HKLM/DNS/Standby อาจข้ามไป");
+                _logView.Add("ไม่ใช่สิทธิ์ Administrator — บางค่า HKLM / DNS / Standby Purge อาจถูกข้ามไป", "SKIP");
 
             int applied = 0, alreadyOn = 0, failed = 0;
             long freedMb = 0;
@@ -1031,16 +1084,49 @@ public partial class MainWindow : Window
 
             await Task.Run(async () =>
             {
-                // 1. Force Timer Resolution 0.5 ms
-                _telemetry.SetTimerResolution(true);
+                var logBatch = new List<(string message, string? level)>(16);
+                void PushLog(string msg, string lvl, bool flushNow = false)
+                {
+                    logBatch.Add((msg, lvl));
+                    if (flushNow || logBatch.Count >= 8)
+                    {
+                        var snap = logBatch.ToArray();
+                        logBatch.Clear();
+                        _logView.AddBatch(snap);
+                    }
+                }
 
-                // 2. Apply ALL best safe tweaks (backs up originals to backup.json first!)
+                // 1. Force Timer Resolution 0.5 ms
+                bool timerOk = _telemetry.SetTimerResolution(true);
+                PushLog(timerOk
+                    ? "Timer Resolution — ตั้งค่า 0.50 ms สำเร็จ"
+                    : "Timer Resolution — ตั้งค่า 0.50 ms ไม่สำเร็จ",
+                    timerOk ? "OK" : "FAIL", flushNow: true);
+
+                // 2. Log every RISKY tweak skipped for safety
+                foreach (var rItem in riskyItems)
+                {
+                    string pgName = pageTitleByItem.TryGetValue(rItem, out var pn) ? pn : "System";
+                    PushLog($"[RISKY] [{pgName}] ข้าม: {rItem.Title}", "SKIP");
+                }
+                if (logBatch.Count > 0)
+                {
+                    var snap = logBatch.ToArray();
+                    logBatch.Clear();
+                    _logView.AddBatch(snap);
+                }
+
+                // 3. Apply ALL best safe tweaks and log EVERY item live
                 for (int i = 0; i < targets.Count; i++)
                 {
                     var item = targets[i];
+                    string pgName = pageTitleByItem.TryGetValue(item, out var pn) ? pn : "System";
+                    string idxTag = $"({i + 1}/{targets.Count})";
+
                     if (item.IsAppliedOnMachine && item.IsEnabled)
                     {
                         alreadyOn++;
+                        PushLog($"[{pgName}] เปิดอยู่แล้ว: {item.Title} {idxTag}", "ALREADY");
                         continue;
                     }
 
@@ -1055,30 +1141,46 @@ public partial class MainWindow : Window
                                 {
                                     foreach (var sib in grp.Items)
                                     {
-                                        if (sib != item) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                                        if (sib != item && (sib.IsEnabled || sib.IsAppliedOnMachine))
+                                        {
+                                            sib.IsEnabled = false;
+                                            sib.IsAppliedOnMachine = false;
+                                            PushLog($"[{pgName}] สลับปิดตัวเลือกเดิม: {sib.Title}", "INFO");
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    var (ok, _) = _engine.ApplyItem(item, true);
+                    var (ok, msg) = _engine.ApplyItem(item, true);
                     if (ok)
                     {
                         item.IsAppliedOnMachine = true;
                         item.IsEnabled = true;
                         applied++;
+                        string restartTag = item.RequireRestart ? " · ต้องรีสตาร์ต" : "";
+                        PushLog($"[{pgName}] เปิด: {item.Title}{restartTag} {idxTag}", "OK");
                     }
                     else
                     {
                         failed++;
+                        PushLog($"[{pgName}] ล้มเหลว: {item.Title} — {msg} {idxTag}", "FAIL");
                     }
 
-                    if (i % 15 == 0)
+                    if (i % 10 == 0 || i == targets.Count - 1)
                     {
                         int pct = (int)((i + 1) * 100.0 / Math.Max(1, targets.Count));
-                        Dispatcher.Invoke(() => _homeView.SetQuickBoostBusy(true, $"{pct}%"));
+                        _ = Dispatcher.BeginInvoke(() => _homeView.SetQuickBoostBusy(true, $"{pct}%"));
                     }
+                }
+
+                // Flush remaining tweak logs
+                if (logBatch.Count > 0)
+                {
+                    var snap = logBatch.ToArray();
+                    logBatch.Clear();
+                    _logView.AddBatch(snap);
                 }
 
                 // Refresh all group stats & Power Plan name
@@ -1086,43 +1188,72 @@ public partial class MainWindow : Window
                 foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
                     grp.RefreshStats();
 
-                // 3. Auto-select fastest DNS via Multi-DNS Race (when Admin)
+                // 4. Auto-select fastest DNS via Multi-DNS Race (log every provider)
                 try
                 {
+                    PushLog("เริ่มทดสอบความเร็ว Multi-DNS Race...", "DNS", flushNow: true);
                     var race = await _dns.RaceAllDnsAsync(2);
+                    foreach (var r in race)
+                    {
+                        string winMark = r.IsWinner ? " ★ เร็วสุด" : "";
+                        PushLog($"DNS {r.Preset.Label} ({r.Preset.Primary}): {r.Result.AvgMs:0.0} ms · Loss {r.Result.LossPercent:0}%{winMark}", "DNS");
+                    }
                     var winner = race.FirstOrDefault(r => r.IsWinner);
                     if (winner != null)
                     {
                         if (isAdmin)
                         {
-                            var (dOk, _) = _dns.ApplyPreset(winner.Preset);
+                            var (dOk, dMsg) = _dns.ApplyPreset(winner.Preset);
                             dnsNote = dOk
-                                ? $"DNS เร็วสุด: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)"
-                                : $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)";
+                                ? $"DNS เร็วสุด: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms) — สลับเรียบร้อย"
+                                : $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms) — {dMsg}";
+                            PushLog(dnsNote, dOk ? "DNS" : "FAIL", flushNow: true);
                         }
                         else
                         {
-                            dnsNote = $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)";
+                            dnsNote = $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms) — ต้องใช้สิทธิ์ Admin เพื่อสลับอัตโนมัติ";
+                            PushLog(dnsNote, "DNS", flushNow: true);
                         }
                     }
                 }
-                catch { }
+                catch (Exception dx)
+                {
+                    PushLog($"DNS Race ผิดพลาด: {dx.Message}", "FAIL", flushNow: true);
+                }
 
-                // 4. Enable Auto Game Booster & boost currently running games
+                // 5. Enable Auto Game Booster & boost currently running games
                 _gameBooster.AutoBoostEnabled = true;
                 var games = _gameBooster.ScanRunningGames();
                 if (games.Count > 0)
                 {
-                    var (bCnt, _) = _gameBooster.BoostGames(games);
+                    var (bCnt, bMsgs) = _gameBooster.BoostGames(games);
                     gamesBoosted = bCnt;
+                    foreach (var bm in bMsgs)
+                        PushLog(bm, "GAME");
+                }
+                else
+                {
+                    PushLog("Game Booster: เปิด Auto Boost แล้ว (ยังไม่พบเกมที่กำลังเปิดอยู่)", "GAME");
+                }
+                if (logBatch.Count > 0)
+                {
+                    var snap = logBatch.ToArray();
+                    logBatch.Clear();
+                    _logView.AddBatch(snap);
                 }
 
-                // 5. Trim RAM & Purge Standby Memory List
+                // 6. Trim RAM & Purge Standby Memory List
                 (freedMb, trimmed) = _cleanup.ReduceMemory();
+                PushLog($"RAM Trim: คืนแรมว่าง +{freedMb} MB ({trimmed} โปรเซส)", "RAM", flushNow: true);
                 if (isAdmin)
                 {
                     var (pOk, _, pMsg) = _standby.PurgeStandbyList();
-                    if (pOk) standbyNote = pMsg;
+                    standbyNote = pMsg;
+                    PushLog($"Standby List Purge: {pMsg}", pOk ? "RAM" : "SKIP", flushNow: true);
+                }
+                else
+                {
+                    PushLog("Standby List Purge: ข้าม (ต้องใช้สิทธิ์ Administrator)", "SKIP", flushNow: true);
                 }
             });
 
@@ -1132,17 +1263,15 @@ public partial class MainWindow : Window
             TickTelemetry();
 
             _logView.Add(AppSettingsService.T(
-                $"⚡ QUICK BOOST MAX สำเร็จ! ใช้ค่าใหม่ {applied} ค่า (เปิดอยู่แล้ว {alreadyOn} ค่า, ข้ามค่าเสี่ยง {totalRiskySkipped} ค่า{(failed > 0 ? $", ไม่สำเร็จ {failed} ค่า" : "")})",
-                $"⚡ QUICK BOOST MAX done! Applied {applied} new tweaks ({alreadyOn} already ON, skipped {totalRiskySkipped} risky{(failed > 0 ? $", {failed} failed" : "")})"));
-            _logView.Add($"   Timer 0.50 ms · RAM Trim +{freedMb} MB ({trimmed} procs){(gamesBoosted > 0 ? $" · Game Boosted: {gamesBoosted}" : "")}");
-            if (!string.IsNullOrEmpty(dnsNote)) _logView.Add($"   {dnsNote}");
-            if (!string.IsNullOrEmpty(standbyNote)) _logView.Add($"   {standbyNote}");
+                $"⚡ QUICK BOOST MAX สำเร็จ! เปิดใหม่ {applied} ค่า · เปิดอยู่แล้ว {alreadyOn} ค่า · ข้ามค่าเสี่ยง {totalRiskySkipped} ค่า · ล้มเหลว {failed} ค่า · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · Boosted {gamesBoosted} เกม" : "")}",
+                $"⚡ QUICK BOOST MAX done! Applied {applied} new · {alreadyOn} already ON · {totalRiskySkipped} risky skipped · {failed} failed · RAM +{freedMb} MB{(gamesBoosted > 0 ? $" · {gamesBoosted} game(s) boosted" : "")}"),
+                "BOOST");
 
             SetStatusTemporary($"BOOSTED {applied + alreadyOn} ON");
         }
         catch (Exception ex)
         {
-            _logView.Add($"QUICK BOOST Error: {ex.Message}");
+            _logView.Add($"QUICK BOOST Error: {ex.Message}", "FAIL");
             SetStatusTemporary("BOOST ERR");
         }
         finally
@@ -1195,22 +1324,40 @@ public partial class MainWindow : Window
                 {
                     if (targetIds.Contains(it.Id))
                     {
-                        var (ok, _) = _engine.ApplyItem(it, true);
-                        if (ok) { it.IsAppliedOnMachine = true; it.IsEnabled = true; okCount++; }
-                        else errCount++;
+                        var (ok, msg) = _engine.ApplyItem(it, true);
+                        if (ok)
+                        {
+                            it.IsAppliedOnMachine = true;
+                            it.IsEnabled = true;
+                            okCount++;
+                            _logView.Add($"[ESPORTS] เปิด: {it.Title}", "OK");
+                        }
+                        else
+                        {
+                            errCount++;
+                            _logView.Add($"[ESPORTS] ล้มเหลว: {it.Title} — {msg}", "FAIL");
+                        }
                     }
                 }
-                _cleanup.ReduceMemory();
-                _logView.Add($"One-Click [ESPORTS]: เปิด {okCount} ค่า{(errCount > 0 ? $" (ต้อง Admin {errCount} ค่า)" : "")} + Timer 0.5 ms + RAM Trim");
+                var (freed, cnt) = _cleanup.ReduceMemory();
+                _logView.Add($"One-Click [ESPORTS]: เปิดสำเร็จ {okCount} ค่า{(errCount > 0 ? $", ล้มเหลว {errCount} ค่า" : "")} · Timer 0.5 ms · RAM +{freed} MB ({cnt} procs)", "BOOST");
             }
             else if (profileId == "balanced")
             {
                 _telemetry.SetTimerResolution(false);
+                _logView.Add("[BALANCED] คืนค่า Timer Resolution ปกติ", "INFO");
                 var planLow = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "plan_low");
-                if (planLow != null) _engine.ApplyItem(planLow, false); // activates Balanced
+                if (planLow != null)
+                {
+                    var (ok, msg) = _engine.ApplyItem(planLow, false);
+                    _logView.Add($"[BALANCED] Power Plan Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
+                }
                 var amdBal = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).FirstOrDefault(i => i.Id == "amd_prof_balanced");
-                if (amdBal != null) _engine.ApplyItem(amdBal, true);
-                _logView.Add("One-Click [BALANCED]: คืนค่า Timer ปกติ + Power Plan Balanced + AMD Balanced");
+                if (amdBal != null)
+                {
+                    var (ok, msg) = _engine.ApplyItem(amdBal, true);
+                    _logView.Add($"[BALANCED] AMD Balanced — {(ok ? "OK" : msg)}", ok ? "OK" : "FAIL");
+                }
             }
             else // reset
             {
@@ -1218,10 +1365,12 @@ public partial class MainWindow : Window
                 int totalRestored = 0;
                 foreach (var p in _pages)
                 {
-                    var (r, _) = _engine.RestorePageDefaults(p);
+                    var (r, rMsgs) = _engine.RestorePageDefaults(p);
                     totalRestored += r;
+                    foreach (var rm in rMsgs)
+                        _logView.Add($"[SAFE RESET] [{p.Title}] {rm}", "INFO");
                 }
-                _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ");
+                _logView.Add($"One-Click [SAFE RESET]: คืนค่าเริ่มต้นจาก Backup ทั้งหมด {totalRestored} รายการ + Timer ปกติ", "BOOST");
             }
         });
 
@@ -1240,8 +1389,8 @@ public partial class MainWindow : Window
             _logView.Add("คำเตือน: บางการตั้งค่า HKLM ต้องเปิดโปรแกรมแบบ Run as Administrator");
         _tweakView.SetActionButtonsEnabled(false);
         TxtAdminStatus.Text = isAdmin ? "ADMIN  •  APPLYING" : "USER  •  APPLYING";
-        var (applied, failed, msgs) = await Task.Run(() => _engine.ApplyPageChanges(page, createRestorePoint));
-        foreach (var m in msgs) _logView.Add(m);
+        var (applied, failed, _) = await Task.Run(() =>
+            _engine.ApplyPageChanges(page, createRestorePoint, (line, lvl) => _logView.Add(line, lvl)));
         _tweakView.RefreshVisuals();
         _tweakView.SetActionButtonsEnabled(true);
         TickTelemetry();

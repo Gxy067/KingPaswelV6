@@ -245,4 +245,9 @@ public class LogEntry
 {
     public string Timestamp { get; set; } = "";
     public string Message { get; set; } = "";
+    public string Level { get; set; } = "INFO"; // OK | ALREADY | SKIP | FAIL | BOOST | INFO
+    public string TagText { get; set; } = "INFO";
+    public string TagFg { get; set; } = "#B2B6C4";
+    public string TagBg { get; set; } = "#1A1D28";
+    public string TagBorder { get; set; } = "#2C3042";
 }
