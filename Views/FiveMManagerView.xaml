@@ -297,6 +297,78 @@
 
             <!-- ===================== TAB 3: SERVER PING CHECKER ===================== -->
             <StackPanel x:Name="PanelServerPing" Visibility="Collapsed">
+                <!-- LIVE PING & PACKET LOSS GRAPH CARD -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="TxtLivePingHdr" Text="LIVE PING &amp; PACKET LOSS MONITOR" FontSize="11.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    <Border Margin="8,0,0,0" Background="#171923" BorderBrush="#2C3042" BorderThickness="0.8"
+                                            CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TxtLiveTargetBadge" Text="1.1.1.1" FontSize="9.5" FontWeight="Bold"
+                                                   Foreground="#E2E8F0" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtLiveVerdict" Text="เลือกเซิร์ฟแล้วกด 'เริ่มวัดสด' เพื่อเทียบกราฟ Ping กับ 1.1.1.1 แบบเรียลไทม์"
+                                           FontSize="11.2" Foreground="#989FB5" Margin="0,2,0,0"/>
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="BtnSpike50" Content="50ms" Tag="50" Style="{StaticResource DarkGlassButton}"
+                                        Height="28" Padding="8,0" FontSize="10" Margin="0,0,4,0" Click="BtnSpikeThr_Click"/>
+                                <Button x:Name="BtnSpike80" Content="80ms" Tag="80" Style="{StaticResource PrimaryAmberButton}"
+                                        Height="28" Padding="8,0" FontSize="10" Margin="0,0,4,0" Click="BtnSpikeThr_Click"/>
+                                <Button x:Name="BtnSpike120" Content="120ms" Tag="120" Style="{StaticResource DarkGlassButton}"
+                                        Height="28" Padding="8,0" FontSize="10" Margin="0,0,8,0" Click="BtnSpikeThr_Click"/>
+                                <Button x:Name="BtnLiveClear" Content="ล้าง" Style="{StaticResource DarkGlassButton}"
+                                        Height="30" Padding="10,0" FontSize="11" Margin="0,0,6,0" Click="BtnLiveClear_Click"/>
+                                <Button x:Name="BtnLiveToggle" Content="▶ เริ่มวัดสด" Style="{StaticResource PrimaryAmberButton}"
+                                        Height="30" Padding="14,0" FontSize="11" Click="BtnLiveToggle_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Chart -->
+                        <ctrl:LivePingChartControl x:Name="LivePingChart" Height="156" Margin="0,0,0,10"/>
+
+                        <!-- KPI Summary Strip -->
+                        <UniformGrid Columns="5">
+                            <Border Background="#13151E" BorderBrush="#232634" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,5,0">
+                                <StackPanel>
+                                    <TextBlock Text="CURRENT" FontSize="9" Foreground="#7E869E" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtLiveCur" Text="—" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#13151E" BorderBrush="#232634" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="2,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="AVG" FontSize="9" Foreground="#7E869E" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtLiveAvg" Text="—" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#13151E" BorderBrush="#232634" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="2,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="JITTER" FontSize="9" Foreground="#7E869E" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtLiveJit" Text="—" FontSize="14" FontWeight="Bold" Foreground="#7DD3FC" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#13151E" BorderBrush="#232634" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="2,0,3,0">
+                                <StackPanel>
+                                    <TextBlock Text="LOSS %" FontSize="9" Foreground="#7E869E" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtLiveLoss" Text="0%" FontSize="14" FontWeight="Bold" Foreground="#4ADE80" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="#13151E" BorderBrush="#232634" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="5,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="SPIKES" FontSize="9" Foreground="#7E869E" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtLiveSpikes" Text="0" FontSize="14" FontWeight="Bold" Foreground="#FBBF24" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
                 <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                         CornerRadius="14" Padding="16,14" Margin="0,0,0,12">
                     <StackPanel>
@@ -335,7 +407,7 @@
                                     Height="36" Padding="18,0" Click="BtnPingAll_Click"/>
                         </Grid>
 
-                        <TextBlock x:Name="TxtPingHint" Text="ช่องซ้าย: ชื่อเซิร์ฟ · ช่องขวา: IP / Domain (รองรับพอร์ต :30120)"
+                        <TextBlock x:Name="TxtPingHint" Text="ช่องซ้าย: ชื่อเซิร์ฟ · ช่องขวา: IP / Domain (รองรับพอร์ต :30120) · กด 'กราฟสด' เพื่อติดตามแบบต่อเนื่อง"
                                    FontSize="10.5" Foreground="#7A8096" Margin="2,6,0,0"/>
                     </StackPanel>
                 </Border>
@@ -352,6 +424,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
@@ -363,10 +436,13 @@
                                         <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold"
                                                    Foreground="{Binding QualityColorHex}" FontFamily="{StaticResource MonoFont}"/>
                                     </Border>
-                                    <Button Grid.Column="2" Content="Ping" Style="{StaticResource DarkGlassButton}"
+                                    <Button Grid.Column="2" Content="กราฟสด" Style="{StaticResource DarkGlassButton}"
+                                            Padding="11,5" FontSize="11" Margin="0,0,6,0"
+                                            Tag="{Binding}" Click="BtnMonitorServer_Click"/>
+                                    <Button Grid.Column="3" Content="Ping" Style="{StaticResource DarkGlassButton}"
                                             Padding="12,5" FontSize="11" Margin="0,0,6,0"
                                             Tag="{Binding}" Click="BtnPingOne_Click"/>
-                                    <Button Grid.Column="3" Content="✕" Style="{StaticResource DarkGlassButton}"
+                                    <Button Grid.Column="4" Content="✕" Style="{StaticResource DarkGlassButton}"
                                             Padding="9,5" FontSize="11" Foreground="#F87171"
                                             Tag="{Binding}" Click="BtnRemoveServer_Click"/>
                                 </Grid>

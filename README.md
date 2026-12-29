@@ -1,4 +1,4 @@
-# KingPaswel v3.6.2
+# KingPaswel v3.7.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -18,6 +18,8 @@
 - **Power Plan** — สลับแผนพลังงาน `KINGPASWEL` / `KINGPASWEL Low`
 - **Timer Resolution** — เรียก `NtSetTimerResolution` ปรับเป็น `0.5 ms` ได้จริงขณะเปิดโปรแกรม
 - **Cleanup & Memory** — สแกนและล้างไฟล์ขยะ 7 หมวด (Temp, Crash dumps, Windows Logs, Thumbnail cache, Recycle Bin, Game/AMD Shader Cache, Browser Cache) + ปุ่มคืนแรม
+- **Live Ping & Packet Loss Graph (v3.7.0)** — กราฟวัด `Ping` / `Jitter` / `Packet Loss` แบบต่อเนื่องพร้อมจุดเตือน **Lag Spike** และเทียบเส้น **`1.1.1.1`** เพื่อแยกอาการกระตุกจากเน็ตบ้าน/Wi-Fi หรือจากเซิร์ฟเวอร์ FiveM (อยู่ในหน้า `FiveM Manager` → แท็บ `Server Ping`)
+- **Scheduled Auto-Clean & Low Disk Alert (v3.7.0)** — ตั้งรอบล้าง `Temp` / `Crash dumps` / `Thumbnails` อัตโนมัติ (3/7/14/30 วัน หรือแค่แจ้งเตือน) และแจ้งเตือนผ่าน System Tray เมื่อไดรฟ์ `C:` ต่ำกว่าเกณฑ์ (5/10/15/20 GB)
 - **Game Mode & Latency (v3.6.0)** — ครบ 3 แท็บ:
   - **Per-Game Auto Profile Switcher** — ตั้งโปรไฟล์แยกเกม (FiveM / Valorant / CS2 / GTA V / PUBG หรือเพิ่มเอง) เปิดเกมแล้วปรับ Priority + No Core 0 + Timer `0.5 ms` + HighPerf Plan + ปิดแอพเบื้องหลังอัตโนมัติ และคืนค่าเดิมเมื่อปิดเกม
   - **Process Killer / Game Mode Freeze** — ปิดแอพกิน RAM เบื้องหลังก่อนเล่นเกม (ปลอดภัย ไม่แตะโปรเซสระบบ/Anti-Cheat) พร้อมปุ่ม **Relaunch** เปิดกลับหลังเล่นจบ

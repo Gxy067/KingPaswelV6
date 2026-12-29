@@ -69,7 +69,7 @@ public sealed class TrayService : IDisposable
         _icon = new WinForms.NotifyIcon
         {
             Icon = appIcon,
-            Text = "KingPaswel v3.0 · Background Ready",
+            Text = $"KingPaswel v{UpdateService.CurrentVersion} · Background Ready",
             ContextMenuStrip = menu,
             Visible = false
         };
@@ -82,8 +82,15 @@ public sealed class TrayService : IDisposable
         _icon.Visible = true;
         if (!string.IsNullOrWhiteSpace(balloonText))
         {
-            _icon.ShowBalloonTip(2500, "KingPaswel", balloonText, WinForms.ToolTipIcon.Info);
+            _icon.ShowBalloonTip(3000, "KingPaswel", balloonText, WinForms.ToolTipIcon.Info);
         }
+    }
+
+    public void ShowWarning(string title, string balloonText)
+    {
+        if (_disposed) return;
+        _icon.Visible = true;
+        _icon.ShowBalloonTip(4500, title, balloonText, WinForms.ToolTipIcon.Warning);
     }
 
     public void Hide()
@@ -97,7 +104,9 @@ public sealed class TrayService : IDisposable
         if (_disposed) return;
         _timerItem.Checked = timerActive;
         _gameBoostItem.Checked = gameBoosterOn;
-        _icon.Text = timerActive ? "KingPaswel v3.0 · Timer 0.5ms ON" : "KingPaswel v3.0 · Background Ready";
+        _icon.Text = timerActive
+            ? $"KingPaswel v{UpdateService.CurrentVersion} · Timer 0.5ms ON"
+            : $"KingPaswel v{UpdateService.CurrentVersion} · Background Ready";
     }
 
     public void Dispose()

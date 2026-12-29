@@ -26,6 +26,13 @@ public class AppSettingsData
     public bool FiveMIncludeSubProcs { get; set; } = false;
     public bool StandbyAutoPurge { get; set; } = false;
     public int StandbyThresholdMb { get; set; } = 2048;
+    // Scheduled Auto-Clean & Low Disk Alert (v3.7.0)
+    public bool AutoCleanEnabled { get; set; } = false;
+    public bool AutoCleanSilent { get; set; } = true;
+    public int AutoCleanIntervalDays { get; set; } = 7;
+    public string LastAutoCleanUtc { get; set; } = "";
+    public bool LowDiskAlertEnabled { get; set; } = true;
+    public int LowDiskThresholdGb { get; set; } = 10;
     public bool KeepRunningInTray { get; set; } = true;
     public bool AutoRestoreTimerOnStart { get; set; } = false;
     public bool PerGameProfilesEnabled { get; set; } = true;

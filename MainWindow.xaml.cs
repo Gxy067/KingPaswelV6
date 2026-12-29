@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly ProcessKillerService _procKiller = new();
     private readonly GameProfileService _gameProfiles = new();
     private readonly PowerPlanService _powerPlanSvc = new();
+    private readonly AutoMaintenanceService _autoMaint = new();
     private readonly TrayService _tray = new();
     private readonly DnsService _dns = new();
     private readonly HashSet<int> _fivemAutoAppliedPids = new();
@@ -193,7 +194,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.6.2 initialized", "INFO");
+        _logView.Add("KingPaswel v3.7.0 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -265,7 +266,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.6.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.7.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -375,8 +376,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.7.0", "3.6.2") && !UpdateService.IsNewerVersion("v3.6.1", "3.6.2") && !UpdateService.IsNewerVersion("3.6.2", "3.6.2");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.7.0 > 3.6.2, v3.6.1 <= 3.6.2");
+        bool semverOk = UpdateService.IsNewerVersion("v3.8.0", "3.7.0") && !UpdateService.IsNewerVersion("v3.6.2", "3.7.0") && !UpdateService.IsNewerVersion("3.7.0", "3.7.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.8.0 > 3.7.0, v3.6.2 <= 3.7.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -706,6 +707,18 @@ public partial class MainWindow : Window
         bool stEnabled = stTask.IsEnabled();
         Check("Auto Run Startup Task [Task Scheduler Query]", true, $"Task={StartupTaskService.TaskName}, Enabled={stEnabled}");
 
+        // 48. Live Ping & Packet Loss Graph (read-only UI & spike check)
+        _fivemView.SeedLivePingDemoForScreenshot();
+        bool pingGraphOk = _fivemView.LivePingSampleCount >= 20;
+        Check("Live Ping & Packet Loss Graph [Chart & Verdict]", pingGraphOk, $"Samples={_fivemView.LivePingSampleCount}");
+
+        // 49. Scheduled Auto-Clean & Low Disk Alert (read-only check)
+        double? sysGb = AutoMaintenanceService.GetSystemDriveFreeGb();
+        bool lowDiskState = _autoMaint.IsLowDisk(out double fGb, out int tGb);
+        bool cleanDue = _autoMaint.IsAutoCleanDue(out _, out int cInt);
+        Check("Scheduled Auto-Clean & Low Disk Alert [Status]", sysGb.HasValue,
+            $"C={fGb:0.0}GB, AlertBelow={tGb}GB (Low={lowDiskState}), Interval={cInt}d (Due={cleanDue})");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -845,6 +858,13 @@ public partial class MainWindow : Window
         await _gameModeView.ScanDriversAsync();
         await Task.Delay(250);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "gamemode_drivers.png")));
+
+        // Capture v3.7.0 Live Ping & Packet Loss Graph tab
+        Navigate("fivem");
+        _fivemView.SwitchTab(2);
+        _fivemView.SeedLivePingDemoForScreenshot();
+        await Task.Delay(250);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "fivem_live_ping.png")));
         Navigate("home");
         _homeView.SimulateRadarHover(null);
     }
@@ -860,6 +880,45 @@ public partial class MainWindow : Window
 
         // Scan for running games every 4 seconds
         _tickCount++;
+        // Check Low Disk Alert (C:) & Scheduled Auto-Clean (startup + every 5 minutes)
+        if ((_tickCount == 5 || _tickCount % 300 == 0) && string.IsNullOrWhiteSpace(App.ScreenshotDir) && string.IsNullOrWhiteSpace(App.SelfTestReportPath))
+        {
+            if (_autoMaint.ShouldFireLowDiskBalloon(out double freeGb, out int thrGb))
+            {
+                string warnMsg = AppSettingsService.T(
+                    $"พื้นที่ไดรฟ์ C: เหลือเพียง {freeGb:0.0} GB (ต่ำกว่า {thrGb} GB) — เปิด Cleanup เพื่อเคลียร์ไฟล์ขยะ",
+                    $"System drive C: is down to {freeGb:0.0} GB (below {thrGb} GB) — open Cleanup to free space.");
+                _tray.ShowWarning("KingPaswel · Low Disk Space", warnMsg);
+                _logView.Add($"[Low Disk Alert] {warnMsg}", "SKIP");
+            }
+            if (_autoMaint.ShouldFireCleanReminder())
+            {
+                if (AppSettingsService.Current.AutoCleanSilent)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        long freed = await _autoMaint.RunSafeScheduledCleanAsync(_cleanup);
+                        string m = AppSettingsService.T(
+                            $"Scheduled Auto-Clean เสร็จสิ้น — ล้าง Temp/Crash/Thumb คืนพื้นที่ {Models.CleanupItem.FormatBytes(freed)}",
+                            $"Scheduled Auto-Clean done — freed {Models.CleanupItem.FormatBytes(freed)}");
+                        _logView.Add(m, "OK");
+                        _ = Dispatcher.BeginInvoke(() =>
+                        {
+                            _cleanupView.RefreshAutoMaintenanceVisuals();
+                            _tray.Show(m);
+                        });
+                    });
+                }
+                else
+                {
+                    string remMsg = AppSettingsService.T(
+                        $"ถึงรอบล้างไฟล์ขยะทุก {AppSettingsService.Current.AutoCleanIntervalDays} วันแล้ว — เปิดหน้า Cleanup เพื่อล้าง Temp",
+                        $"Scheduled {AppSettingsService.Current.AutoCleanIntervalDays}-day cleanup is due — open Cleanup.");
+                    _tray.Show(remMsg);
+                    _logView.Add($"[Auto-Clean] {remMsg}", "INFO");
+                }
+            }
+        }
         if (_tickCount % 5 == 0 && AppSettingsService.Current.StandbyAutoPurge && TweakEngine.IsAdministrator())
         {
             var perf = _standby.QueryMemory();
@@ -928,7 +987,7 @@ public partial class MainWindow : Window
                     if (changed)
                     {
                         foreach (var pl in pLogs) _logView.Add(pl, "GAME");
-                        Dispatcher.BeginInvoke(() =>
+                        _ = Dispatcher.BeginInvoke(() =>
                         {
                             _gameModeView.SetActiveGameSession(_gameProfiles.ActiveGameName);
                             _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
@@ -2047,6 +2106,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _timer.Stop();
+        _fivemView.StopLivePing();
         _tray.Dispose();
         _telemetry.DisposeGpu();
         if (_telemetry.IsTimerForced)

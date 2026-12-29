@@ -122,7 +122,7 @@
 
                 <!-- Windows Update & Microsoft Store Quick Pause Card -->
                 <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                        CornerRadius="14" Padding="18,12" Margin="0,0,0,16">
+                        CornerRadius="14" Padding="18,12" Margin="0,0,0,12">
                     <UniformGrid Columns="2">
                         <Grid Margin="0,0,12,0">
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
@@ -141,6 +141,66 @@
                                           HorizontalAlignment="Right" VerticalAlignment="Center" Click="TglPauseStore_Click"/>
                         </Grid>
                     </UniformGrid>
+                </Border>
+
+                <!-- Scheduled Auto-Clean & Low Disk Alert Card (v3.7.0) -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="18,13" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,9">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="TxtAutoCleanHdr" Text="Scheduled Auto-Clean &amp; Low Disk Alert" FontSize="14" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                            BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                        <TextBlock Text="AUTOMATION" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtAutoCleanStatus" Text="ปิดอยู่ — เปิดเพื่อตั้งเตือน/ล้าง Temp อัตโนมัติ"
+                                           FontSize="11" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtAutoCleanLbl" Text="Auto-Clean" FontSize="11" Foreground="#C4C9DA" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ToggleButton x:Name="TglAutoClean" Style="{StaticResource KingPaswelToggle}"
+                                              Margin="0,0,10,0" Click="TglAutoClean_Click"/>
+                                <Button x:Name="BtnRunAutoCleanNow" Content="ล้าง Temp เลย" Style="{StaticResource DarkGlassButton}"
+                                        Height="30" Padding="12,0" FontSize="11" Click="BtnRunAutoCleanNow_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtIntervalLbl" Text="รอบการล้าง:" FontSize="11" Foreground="#989FB5" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button x:Name="BtnInt3" Content="3 วัน" Tag="3" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnCleanInterval_Click"/>
+                                <Button x:Name="BtnInt7" Content="7 วัน" Tag="7" Style="{StaticResource PrimaryAmberButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnCleanInterval_Click"/>
+                                <Button x:Name="BtnInt14" Content="14 วัน" Tag="14" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnCleanInterval_Click"/>
+                                <Button x:Name="BtnInt30" Content="30 วัน" Tag="30" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Click="BtnCleanInterval_Click"/>
+                            </StackPanel>
+                            <CheckBox x:Name="ChkAutoCleanSilent" Style="{StaticResource KingPaswelCheckBox}"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      Content="ล้าง Temp/Crash/Thumb อัตโนมัติ (ไม่ติ๊ก = แจ้งเตือนอย่างเดียว)"
+                                      Click="ChkAutoCleanSilent_Click"/>
+                        </Grid>
+
+                        <Border Height="1" Background="#1F2230" Margin="0,4,0,9"/>
+
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ToggleButton x:Name="TglLowDisk" Style="{StaticResource KingPaswelToggle}"
+                                              Margin="0,0,10,0" Click="TglLowDisk_Click"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtLowDiskHdr" Text="แจ้งเตือน System Tray เมื่อไดรฟ์ C: ใกล้เต็ม" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TxtLowDiskStatus" Text="กำลังตรวจสอบพื้นที่ว่างไดรฟ์ C:..." FontSize="10.5" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="BtnDisk5" Content="&lt; 5 GB" Tag="5" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnDiskThr_Click"/>
+                                <Button x:Name="BtnDisk10" Content="&lt; 10 GB" Tag="10" Style="{StaticResource PrimaryAmberButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnDiskThr_Click"/>
+                                <Button x:Name="BtnDisk15" Content="&lt; 15 GB" Tag="15" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Margin="0,0,5,0" Click="BtnDiskThr_Click"/>
+                                <Button x:Name="BtnDisk20" Content="&lt; 20 GB" Tag="20" Style="{StaticResource DarkGlassButton}" Padding="9,3" FontSize="10.5" Click="BtnDiskThr_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
                 </Border>
 
                 <!-- Section Header -->

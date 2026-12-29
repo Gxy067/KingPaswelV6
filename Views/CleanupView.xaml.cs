@@ -55,8 +55,12 @@ public partial class CleanupView : UserControl
         PanelRepair.ExportRequested += fmt => ReportExportRequested?.Invoke(fmt);
 
         TglAutoPurge.IsChecked = AppSettingsService.Current.StandbyAutoPurge;
+        TglAutoClean.IsChecked = AppSettingsService.Current.AutoCleanEnabled;
+        ChkAutoCleanSilent.IsChecked = AppSettingsService.Current.AutoCleanSilent;
+        TglLowDisk.IsChecked = AppSettingsService.Current.LowDiskAlertEnabled;
         ApplyLanguage();
         RefreshThresholdVisuals();
+        RefreshAutoMaintenanceVisuals();
         RefreshPauseStates();
         RefreshBenchmarkUI();
         UpdateFooter();
@@ -130,7 +134,44 @@ public partial class CleanupView : UserControl
         PanelDebloat.ApplyLanguage();
         PanelRepair.ApplyLanguage();
         RefreshPauseStates();
+        RefreshAutoMaintenanceVisuals();
         UpdateFooter();
+    }
+
+    public void RefreshAutoMaintenanceVisuals()
+    {
+        var cfg = AppSettingsService.Current;
+        TxtAutoCleanHdr.Text = AppSettingsService.T("ล้าง Temp อัตโนมัติ & แจ้งเตือนพื้นที่ C:", "Scheduled Auto-Clean & Low Disk Alert");
+        TxtAutoCleanStatus.Text = AutoMaintenanceService.GetScheduleSummary();
+        BtnRunAutoCleanNow.Content = AppSettingsService.T("ล้าง Temp เลย", "Clean Temp Now");
+        TxtIntervalLbl.Text = AppSettingsService.T("รอบการล้าง:", "Interval:");
+        BtnInt3.Content = AppSettingsService.T("3 วัน", "3d");
+        BtnInt7.Content = AppSettingsService.T("7 วัน", "7d");
+        BtnInt14.Content = AppSettingsService.T("14 วัน", "14d");
+        BtnInt30.Content = AppSettingsService.T("30 วัน", "30d");
+        ChkAutoCleanSilent.Content = AppSettingsService.T(
+            "ล้าง Temp/Crash/Thumb อัตโนมัติ (ไม่ติ๊ก = แจ้งเตือนอย่างเดียว)",
+            "Silently clean Temp/Crash/Thumb (unchecked = remind only)");
+        TxtLowDiskHdr.Text = AppSettingsService.T(
+            "แจ้งเตือน System Tray เมื่อไดรฟ์ C: ใกล้เต็ม",
+            "System Tray Low Disk Alert (C:)");
+
+        double? freeGb = AutoMaintenanceService.GetSystemDriveFreeGb();
+        TxtLowDiskStatus.Text = freeGb.HasValue
+            ? AppSettingsService.T(
+                $"พื้นที่ว่างปัจจุบัน: C: {freeGb.Value:0.0} GB · เกณฑ์แจ้งเตือน < {cfg.LowDiskThresholdGb} GB",
+                $"Current free: C: {freeGb.Value:0.0} GB · Alert below {cfg.LowDiskThresholdGb} GB")
+            : "—";
+
+        BtnInt3.Style = (Style)FindResource(cfg.AutoCleanIntervalDays == 3 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnInt7.Style = (Style)FindResource(cfg.AutoCleanIntervalDays == 7 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnInt14.Style = (Style)FindResource(cfg.AutoCleanIntervalDays == 14 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnInt30.Style = (Style)FindResource(cfg.AutoCleanIntervalDays == 30 ? "PrimaryAmberButton" : "DarkGlassButton");
+
+        BtnDisk5.Style = (Style)FindResource(cfg.LowDiskThresholdGb == 5 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnDisk10.Style = (Style)FindResource(cfg.LowDiskThresholdGb == 10 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnDisk15.Style = (Style)FindResource(cfg.LowDiskThresholdGb == 15 ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnDisk20.Style = (Style)FindResource(cfg.LowDiskThresholdGb == 20 ? "PrimaryAmberButton" : "DarkGlassButton");
     }
 
     public void RefreshPauseStates()
@@ -146,6 +187,7 @@ public partial class CleanupView : UserControl
     public void RefreshTheme()
     {
         RefreshThresholdVisuals();
+        RefreshAutoMaintenanceVisuals();
         PanelDisk.RefreshTheme();
         TabBtnCleanup.Style = (Style)FindResource(_activeTab == "cleanup" ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnDisk.Style = (Style)FindResource(_activeTab == "disk" ? "PrimaryAmberButton" : "DarkGlassButton");
@@ -285,6 +327,74 @@ public partial class CleanupView : UserControl
         if (!ok) TglPauseStore.IsChecked = !wantPause;
         RefreshPauseStates();
         LogMessage?.Invoke(msg);
+    }
+
+    // === SCHEDULED AUTO-CLEAN & LOW DISK ALERT ===
+    private void TglAutoClean_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = TglAutoClean.IsChecked == true;
+        AppSettingsService.Current.AutoCleanEnabled = on;
+        AppSettingsService.Save();
+        RefreshAutoMaintenanceVisuals();
+        LogMessage?.Invoke(on
+            ? $"เปิด Scheduled Auto-Clean ทุก {AppSettingsService.Current.AutoCleanIntervalDays} วันแล้ว"
+            : "ปิด Scheduled Auto-Clean แล้ว");
+    }
+
+    private void ChkAutoCleanSilent_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettingsService.Current.AutoCleanSilent = ChkAutoCleanSilent.IsChecked == true;
+        AppSettingsService.Save();
+        RefreshAutoMaintenanceVisuals();
+    }
+
+    private void BtnCleanInterval_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && int.TryParse(b.Tag?.ToString(), out int days))
+        {
+            AppSettingsService.Current.AutoCleanIntervalDays = days;
+            AppSettingsService.Save();
+            RefreshAutoMaintenanceVisuals();
+            LogMessage?.Invoke($"ตั้งรอบ Auto-Clean เป็นทุก {days} วัน");
+        }
+    }
+
+    private async void BtnRunAutoCleanNow_Click(object sender, RoutedEventArgs e)
+    {
+        BtnRunAutoCleanNow.IsEnabled = false;
+        try
+        {
+            var svc = new AutoMaintenanceService();
+            long freed = await svc.RunSafeScheduledCleanAsync(_cleanup);
+            RefreshAutoMaintenanceVisuals();
+            LogMessage?.Invoke($"Auto-Clean (Safe Temp): ล้างเสร็จแล้ว ได้พื้นที่คืน {CleanupItem.FormatBytes(freed)}");
+        }
+        finally
+        {
+            BtnRunAutoCleanNow.IsEnabled = true;
+        }
+    }
+
+    private void TglLowDisk_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = TglLowDisk.IsChecked == true;
+        AppSettingsService.Current.LowDiskAlertEnabled = on;
+        AppSettingsService.Save();
+        RefreshAutoMaintenanceVisuals();
+        LogMessage?.Invoke(on
+            ? $"เปิดแจ้งเตือนพื้นที่ C: ต่ำกว่า {AppSettingsService.Current.LowDiskThresholdGb} GB แล้ว"
+            : "ปิดแจ้งเตือนพื้นที่ C: ใกล้เต็มแล้ว");
+    }
+
+    private void BtnDiskThr_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && int.TryParse(b.Tag?.ToString(), out int gb))
+        {
+            AppSettingsService.Current.LowDiskThresholdGb = gb;
+            AppSettingsService.Save();
+            RefreshAutoMaintenanceVisuals();
+            LogMessage?.Invoke($"ตั้งเกณฑ์แจ้งเตือนพื้นที่ C: เป็น < {gb} GB");
+        }
     }
 
     // === TAB 2: BACKUP & RESTORE POINT MANAGER ===
