@@ -139,7 +139,7 @@ public partial class MainWindow : Window
 
         // Wire System Tray actions
         _tray.OpenRequested += () => Dispatcher.Invoke(RestoreFromTray);
-        _tray.BoostRamRequested += () => Dispatcher.Invoke(HandleBoost);
+        _tray.BoostRamRequested += () => Dispatcher.Invoke(() => { RestoreFromTray(); HandleBoost(); });
         _tray.TimerToggled += on => Dispatcher.Invoke(() =>
         {
             bool ok = _telemetry.SetTimerResolution(on);
@@ -165,7 +165,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.5.0 initialized");
+        _logView.Add("KingPaswel v3.5.1 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -220,7 +220,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.5.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.5.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -330,8 +330,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.0") && !UpdateService.IsNewerVersion("v3.4.0", "3.5.0") && !UpdateService.IsNewerVersion("3.5.0", "3.5.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.0, v3.4.0 <= 3.5.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.1") && !UpdateService.IsNewerVersion("v3.5.0", "3.5.1") && !UpdateService.IsNewerVersion("3.5.1", "3.5.1");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.1, v3.5.0 <= 3.5.1");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -583,6 +583,19 @@ public partial class MainWindow : Window
         Check("QUICK BOOST MAX [Safe Best Tweaks]", qbSafe,
             $"Targets={qbTargets.Count}, RiskyIncluded=0, HasPlan={qbTargets.Any(i => i.Id == "plan_kingtry")}, HasAmdEsports={qbTargets.Any(i => i.Id == "amd_prof_esports")}");
 
+        // 41. Verify Quick Boost confirmation dialog builds cleanly (read-only, non-blocking)
+        int qbAlreadyOn = qbTargets.Count(i => i.IsAppliedOnMachine && i.IsEnabled);
+        int qbPending = qbTargets.Count - qbAlreadyOn;
+        int qbRestart = qbTargets.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
+        int qbRisky = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
+        var qbDlg = new Views.QuickBoostConfirmDialog(qbPending, qbAlreadyOn, qbRisky, qbRestart, false);
+        bool dlgOk = !string.IsNullOrWhiteSpace(qbDlg.SummaryTitle) &&
+                     qbDlg.SummaryTweaks.Contains(qbPending.ToString()) &&
+                     qbDlg.ShowsAdminWarning;
+        qbDlg.Close();
+        Check("Quick Boost Confirm Dialog [UI & Summary]", dlgOk,
+            $"Pending={qbPending}, AlreadyOn={qbAlreadyOn}, RiskySkipped={qbRisky}, Restart={qbRestart}, AdminWarn={dlgOk}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -665,6 +678,35 @@ public partial class MainWindow : Window
         _homeView.SimulateRadarHover("gpu");
         await Task.Delay(200);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "radar_hover_gpu.png")));
+        _homeView.SimulateRadarHover(null);
+
+        // Render Quick Boost confirmation dialog (non-blocking)
+        Dispatcher.Invoke(() =>
+        {
+            var qbTargetsShot = TweakCatalog.GetQuickBoostTargets(_pages);
+            int qbOnShot = qbTargetsShot.Count(i => i.IsAppliedOnMachine && i.IsEnabled);
+            int qbPendShot = qbTargetsShot.Count - qbOnShot;
+            int qbRestShot = qbTargetsShot.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
+            int qbRiskShot = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
+            var dlg = new Views.QuickBoostConfirmDialog(qbPendShot, qbOnShot, qbRiskShot, qbRestShot, false)
+            {
+                Owner = this,
+                ShowActivated = false,
+                Opacity = 0.01
+            };
+            dlg.Show();
+            dlg.UpdateLayout();
+            var fe = (FrameworkElement)dlg.Content;
+            int dw = Math.Max(1, (int)Math.Ceiling(fe.ActualWidth));
+            int dh = Math.Max(1, (int)Math.Ceiling(fe.ActualHeight));
+            var rtb = new RenderTargetBitmap(dw, dh, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(fe);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using (var fs = File.Create(System.IO.Path.Combine(outDir, "quickboost_dialog.png")))
+                enc.Save(fs);
+            dlg.Close();
+        });
         _homeView.SimulateRadarHover(null);
     }
 
@@ -948,6 +990,28 @@ public partial class MainWindow : Window
     private async void HandleBoost()
     {
         if (_isQuickBoosting) return;
+        _sound.PlayClick();
+
+        bool isAdmin = TweakEngine.IsAdministrator();
+        var targets = TweakCatalog.GetQuickBoostTargets(_pages);
+        int alreadyOnPreview = targets.Count(i => i.IsAppliedOnMachine && i.IsEnabled);
+        int pendingPreview = targets.Count - alreadyOnPreview;
+        int restartPreview = targets.Count(i => !(i.IsAppliedOnMachine && i.IsEnabled) && i.RequireRestart);
+        int totalRiskySkipped = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
+
+        // Show themed confirmation modal before applying tweaks
+        var confirmDlg = new Views.QuickBoostConfirmDialog(pendingPreview, alreadyOnPreview, totalRiskySkipped, restartPreview, isAdmin)
+        {
+            Owner = this
+        };
+        if (confirmDlg.ShowDialog() != true)
+        {
+            _logView.Add(AppSettingsService.T(
+                "QUICK BOOST: ยกเลิกโดยผู้ใช้",
+                "QUICK BOOST: Cancelled by user"));
+            return;
+        }
+
         _isQuickBoosting = true;
         _sound.PlayClick();
         _homeView.SetQuickBoostBusy(true, AppSettingsService.T("กำลังบูสต์...", "BOOSTING..."));
@@ -955,12 +1019,8 @@ public partial class MainWindow : Window
 
         try
         {
-            bool isAdmin = TweakEngine.IsAdministrator();
             if (!isAdmin)
                 _logView.Add("QUICK BOOST: ไม่ใช่สิทธิ์ Admin — บางค่า HKLM/DNS/Standby อาจข้ามไป");
-
-            var targets = TweakCatalog.GetQuickBoostTargets(_pages);
-            int totalRiskySkipped = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
 
             int applied = 0, alreadyOn = 0, failed = 0;
             long freedMb = 0;
