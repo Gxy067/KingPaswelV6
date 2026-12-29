@@ -122,7 +122,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.7 initialized");
+        _logView.Add("KingPaswel v2.7.1 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -171,7 +171,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.7 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.7.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -281,8 +281,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.8.0", "2.7.0") && !UpdateService.IsNewerVersion("v2.6.0", "2.7.0") && !UpdateService.IsNewerVersion("2.7.0", "2.7.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.8.0 > 2.7.0, v2.6.0 <= 2.7.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.8.0", "2.7.1") && !UpdateService.IsNewerVersion("v2.7.0", "2.7.1") && !UpdateService.IsNewerVersion("2.7.1", "2.7.1");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.8.0 > 2.7.1, v2.7.0 <= 2.7.1");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -422,6 +422,16 @@ public partial class MainWindow : Window
         bool glassRestored = AppSettingsService.Current.GlassModeEnabled == prevGlass;
         Check("Glass Mode [Transparency & Blur]", glassApplied && glassRestored,
             $"Applied={glassApplied}, Restored={glassRestored}, Build={Environment.OSVersion.Version.Build}");
+
+        // 25. Verify Thai Font Picker resolves embedded pack:// BaseUri
+        string origFont = AppSettingsService.CurrentFont.Id;
+        AppSettingsService.ApplyFont("chakra", save: false, raiseEvent: true);
+        var uiFf = Application.Current.Resources["UiFont"] as FontFamily;
+        var dispFf = Application.Current.Resources["DisplayFont"] as FontFamily;
+        bool fontOk = uiFf != null && dispFf != null && uiFf.BaseUri != null && uiFf.Source.Contains("Chakra Petch");
+        AppSettingsService.ApplyFont(origFont, save: false, raiseEvent: true);
+        Check("Thai Font Picker [Embedded BaseUri]", fontOk,
+            $"Source={uiFf?.Source}, HasBaseUri={uiFf?.BaseUri != null}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -1036,8 +1046,10 @@ public partial class MainWindow : Window
     private void ApplyLiveThemeAndLanguage()
     {
         var th = AppSettingsService.CurrentTheme;
-        // Update DropShadowEffect colors that don't dynamically re-bind on Color resources
+        // Update DropShadowEffect colors & FontFamily live
         if (LogoGlow != null) LogoGlow.Color = th.Main;
+        if (Application.Current?.Resources["UiFont"] is FontFamily liveUiFf)
+            FontFamily = liveUiFf;
         UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
         _homeView.RefreshTheme();
         _tweakView.RefreshTheme();

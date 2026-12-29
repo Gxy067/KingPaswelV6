@@ -52,6 +52,16 @@
         <GradientStop Color="#00FF9F1A" Offset="1"/>
     </RadialGradientBrush>
 
+    <!-- Embedded Thai & UI Font Families (XAML-parsed for guaranteed pack:// BaseUri) -->
+    <FontFamily x:Key="UiFont_prompt">/KingPaswel;component/Assets/Fonts/#Prompt, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont_prompt">/KingPaswel;component/Assets/Fonts/#Prompt, /KingPaswel;component/Assets/Fonts/#Kanit, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont_chakra">/KingPaswel;component/Assets/Fonts/#Chakra Petch, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont_chakra">/KingPaswel;component/Assets/Fonts/#Chakra Petch, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont_mitr">/KingPaswel;component/Assets/Fonts/#Mitr, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont_mitr">/KingPaswel;component/Assets/Fonts/#Mitr, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont_ibm">/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont_ibm">/KingPaswel;component/Assets/Fonts/#Kanit, /KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
+
     <FontFamily x:Key="UiFont">/KingPaswel;component/Assets/Fonts/#Prompt, Segoe UI</FontFamily>
     <FontFamily x:Key="DisplayFont">/KingPaswel;component/Assets/Fonts/#Prompt, /KingPaswel;component/Assets/Fonts/#Kanit, Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">/KingPaswel;component/Assets/Fonts/#JetBrains Mono, Consolas</FontFamily>

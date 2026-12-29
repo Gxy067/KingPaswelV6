@@ -251,8 +251,16 @@ public static class AppSettingsService
         var res = Application.Current?.Resources;
         if (res != null)
         {
-            res["UiFont"] = new FontFamily(preset.FamilySpec);
-            res["DisplayFont"] = new FontFamily(preset.DisplaySpec);
+            // Prefer XAML-parsed FontFamily objects from Theme.xaml (guaranteed pack:// BaseUri)
+            if (res[$"UiFont_{preset.Id}"] is FontFamily uiFf)
+                res["UiFont"] = uiFf;
+            else
+                res["UiFont"] = new FontFamily(new Uri("pack://application:,,,/KingPaswel;component/"), preset.FamilySpec.Replace("/KingPaswel;component/", ""));
+
+            if (res[$"DisplayFont_{preset.Id}"] is FontFamily dispFf)
+                res["DisplayFont"] = dispFf;
+            else
+                res["DisplayFont"] = new FontFamily(new Uri("pack://application:,,,/KingPaswel;component/"), preset.DisplaySpec.Replace("/KingPaswel;component/", ""));
         }
 
         if (save) Save();
