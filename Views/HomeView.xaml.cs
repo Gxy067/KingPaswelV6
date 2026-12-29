@@ -62,6 +62,7 @@ public partial class HomeView : UserControl
         TxtGpuPct.Text = $"{s.GpuPercent}%";
         TxtGpuVram.Text = $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
         TxtGpuTemp.Text = s.GpuTempC.HasValue ? $"{s.GpuTempC.Value}°C" : "";
+        TxtGpuTemp.ToolTip = string.IsNullOrEmpty(s.GpuTempSource) ? null : $"Source: {s.GpuTempSource}";
         TxtGpuTemp.Foreground = TempBrush(s.GpuTempC);
         TxtGpuName.Text = s.GpuName;
         BarGpu.Value = s.GpuPercent;
@@ -166,14 +167,27 @@ public partial class HomeView : UserControl
                 System.Windows.Media.Color.FromRgb(0x13, 0x25, 0x1B),
                 System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E),
                 System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80),
-                s.CpuTempC.HasValue ? $"TEMP OK · {s.CpuTempC.Value}°C" : $"PERF {s.CpuPerfPercent}%")
+                FormatOkTemps(s))
         };
 
         ThermalBadge.Background = new System.Windows.Media.SolidColorBrush(bg);
         ThermalBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(bd);
         TxtThermalBadge.Foreground = new System.Windows.Media.SolidColorBrush(fg);
         TxtThermalBadge.Text = txt;
-        ThermalBadge.ToolTip = s.ThrottleReason;
+        ThermalBadge.ToolTip = string.IsNullOrEmpty(s.GpuTempSource)
+            ? s.ThrottleReason
+            : $"{s.ThrottleReason} | GPU Sensor: {s.GpuTempSource}";
+    }
+
+    private static string FormatOkTemps(TelemetrySnapshot s)
+    {
+        if (s.CpuTempC.HasValue && s.GpuTempC.HasValue)
+            return $"CPU {s.CpuTempC}°C · GPU {s.GpuTempC}°C";
+        if (s.GpuTempC.HasValue)
+            return $"GPU {s.GpuTempC}°C";
+        if (s.CpuTempC.HasValue)
+            return $"CPU {s.CpuTempC}°C";
+        return $"PERF {s.CpuPerfPercent}%";
     }
 
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();

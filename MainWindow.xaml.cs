@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.1.1 initialized");
+        _logView.Add("KingPaswel v3.2.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.1.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.2.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -323,8 +323,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.2.0", "3.1.1") && !UpdateService.IsNewerVersion("v3.1.0", "3.1.1") && !UpdateService.IsNewerVersion("3.1.1", "3.1.1");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.2.0 > 3.1.1, v3.1.0 <= 3.1.1");
+        bool semverOk = UpdateService.IsNewerVersion("v3.3.0", "3.2.0") && !UpdateService.IsNewerVersion("v3.1.1", "3.2.0") && !UpdateService.IsNewerVersion("3.2.0", "3.2.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.3.0 > 3.2.0, v3.1.1 <= 3.2.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -542,6 +542,12 @@ public partial class MainWindow : Window
         await Task.Delay(30);
         bool powVisible = _tweakView.IsPowerPlanPanelVisible && _tweakView.PowerPlanCount > 0;
         Check("Power Plan Manager [.pow Panel & List]", powVisible, $"Plans={_tweakView.PowerPlanCount}");
+
+        // 37. Verify Native Zero-Download GPU & CPU Temperature Sensors
+        await Task.Delay(600);
+        var tempSnap = _telemetry.Sample();
+        Check("Native Temp Sensors [No External Apps]", tempSnap.CpuTempC.HasValue || tempSnap.GpuTempC.HasValue,
+            $"CPU={(tempSnap.CpuTempC.HasValue ? tempSnap.CpuTempC + "C" : "N/A")}, GPU={(tempSnap.GpuTempC.HasValue ? tempSnap.GpuTempC + "C (" + tempSnap.GpuTempSource + ")" : "N/A")}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");

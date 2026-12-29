@@ -37,6 +37,7 @@ public class TelemetrySnapshot
     public double GpuUsedGb { get; set; }
     public double GpuTotalGb { get; set; }
     public int? GpuTempC { get; set; }
+    public string GpuTempSource { get; set; } = "";
 
     public int DiskPercent { get; set; }
     public string DiskName { get; set; } = "System Drive";
@@ -407,27 +408,30 @@ public class SystemTelemetryService
         snap.NetPercent = (int)Math.Clamp(Math.Round((snap.NetDownKbps + snap.NetUpKbps) / 1000.0), 0, 100);
         _prevBytesRx = rx; _prevBytesTx = tx; _prevSampleTime = now;
 
-        // Real-time GPU % / VRAM / Temp via native PDH (+ optional nvidia-smi)
+        // Real-time GPU % / VRAM / Temp via native PDH + built-in AMD ADL / NVIDIA NvAPI
         _gpu.TriggerRefreshAsync();
         var gm = _gpu.Latest;
         snap.GpuPercent = gm.UtilizationPercent;
         snap.GpuUsedGb = gm.DedicatedUsedGb;
         snap.GpuTempC = gm.TemperatureC;
+        snap.GpuTempSource = gm.TempSource;
 
         // Live CPU Temperature & Performance % / Effective Clock / Throttle detection
         var tp = _thermal.Sample();
-        snap.CpuTempC = tp.CpuTempC;
+        snap.CpuTempC = tp.CpuTempC.HasValue ? (int)Math.Round(tp.CpuTempC.Value) : null;
         snap.CpuPerfPercent = tp.CpuPerfPercent;
         if (tp.HasPerfCounter)
             snap.ClockGhz = Math.Round(_baseGhz * (tp.CpuPerfPercent / 100.0), 2);
 
         int maxTemp = Math.Max(snap.CpuTempC ?? 0, snap.GpuTempC ?? 0);
-        if (maxTemp >= 92 || (snap.CpuPercent >= 80 && tp.HasPerfCounter && tp.CpuPerfPercent < 72))
+        if (tp.HardwareThrottleFlag || maxTemp >= 92 || (snap.CpuPercent >= 80 && tp.HasPerfCounter && tp.CpuPerfPercent < 72))
         {
             snap.ThrottleState = "THROTTLE";
-            snap.ThrottleReason = maxTemp >= 92
-                ? $"ความร้อนสูงมาก ({maxTemp}°C) — อาจเกิด Thermal Throttle"
-                : $"CPU ทำงาน {snap.CpuPercent}% แต่คล็อกลดเหลือ {tp.CpuPerfPercent}% — Power/Thermal Throttle";
+            snap.ThrottleReason = tp.HardwareThrottleFlag
+                ? "ACPI แจ้งเตือนฮาร์ดแวร์กำลังลดความเร็ว (Thermal Throttling)"
+                : maxTemp >= 92
+                    ? $"ความร้อนสูงมาก ({maxTemp}°C) — อาจเกิด Thermal Throttle"
+                    : $"CPU ทำงาน {snap.CpuPercent}% แต่คล็อกลดเหลือ {tp.CpuPerfPercent}% — Power/Thermal Throttle";
         }
         else if (maxTemp >= 82)
         {

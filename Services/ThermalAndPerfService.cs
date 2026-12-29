@@ -4,14 +4,15 @@ namespace KingPaswel.Services;
 
 public sealed class ThermalPerfMetrics
 {
-    public int? CpuTempC { get; set; }
+    public double? CpuTempC { get; set; }
     public int CpuPerfPercent { get; set; } = 100;
     public bool HasPerfCounter { get; set; }
+    public bool HardwareThrottleFlag { get; set; }
 }
 
 /// <summary>
-/// Zero-dependency native PDH reader for live CPU Performance % (effective clock &amp; throttle detection)
-/// and Thermal Zone Temperature (ACPI Kelvin -> Celsius), works even without Admin on most PCs/laptops.
+/// Zero-dependency native PDH reader for live CPU Performance %, High-Precision ACPI Thermal Zone Temp (0.1°C),
+/// and native hardware Throttle Reasons — zero external software or kernel drivers required.
 /// </summary>
 public sealed class ThermalAndPerfService : IDisposable
 {
@@ -41,7 +42,7 @@ public sealed class ThermalAndPerfService : IDisposable
     [DllImport("pdh.dll")]
     private static extern uint PdhCollectQueryData(IntPtr hQuery);
 
-    [DllImport("pdh.dll")]
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
     private static extern uint PdhGetFormattedCounterValue(IntPtr hCounter, uint dwFormat, out uint lpdwType, out PDH_FMT_COUNTERVALUE pValue);
 
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
@@ -52,7 +53,9 @@ public sealed class ThermalAndPerfService : IDisposable
 
     private IntPtr _query = IntPtr.Zero;
     private IntPtr _perfCounter = IntPtr.Zero;
+    private IntPtr _hpTempCounter = IntPtr.Zero;
     private IntPtr _tempCounter = IntPtr.Zero;
+    private IntPtr _throttleCounter = IntPtr.Zero;
     private bool _ready;
     private bool _primed;
 
@@ -62,8 +65,10 @@ public sealed class ThermalAndPerfService : IDisposable
         {
             if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
             uint r1 = PdhAddEnglishCounter(_query, @"\Processor Information(_Total)\% Processor Performance", IntPtr.Zero, out _perfCounter);
-            uint r2 = PdhAddEnglishCounter(_query, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out _tempCounter);
-            _ready = (r1 == 0 || r2 == 0);
+            uint r2 = PdhAddEnglishCounter(_query, @"\Thermal Zone Information(*)\High Precision Temperature", IntPtr.Zero, out _hpTempCounter);
+            uint r3 = PdhAddEnglishCounter(_query, @"\Thermal Zone Information(*)\Temperature", IntPtr.Zero, out _tempCounter);
+            uint r4 = PdhAddEnglishCounter(_query, @"\Thermal Zone Information(*)\Throttle Reasons", IntPtr.Zero, out _throttleCounter);
+            _ready = (r1 == 0 || r2 == 0 || r3 == 0 || r4 == 0);
             if (_ready)
             {
                 PdhCollectQueryData(_query);
@@ -90,18 +95,43 @@ public sealed class ThermalAndPerfService : IDisposable
                 m.CpuPerfPercent = (int)Math.Clamp(Math.Round(perfVal.DoubleValue), 10, 250);
             }
 
-            if (_tempCounter != IntPtr.Zero)
+            // 1. Prefer High Precision Temperature (tenths of Kelvin -> 0.1°C resolution)
+            double maxC = 0;
+            if (_hpTempCounter != IntPtr.Zero)
             {
-                var temps = ReadCounterArray(_tempCounter);
-                double maxC = 0;
-                foreach (var val in temps)
+                foreach (var val in ReadCounterArray(_hpTempCounter))
                 {
-                    if (val < 200 || val > 420 || double.IsNaN(val)) continue; // Ignore bogus ACPI values
+                    if (val < 2000 || val > 4200 || double.IsNaN(val)) continue;
+                    double c = (val / 10.0) - 273.15;
+                    if (c >= 15 && c <= 125 && c > maxC)
+                        maxC = c;
+                }
+            }
+
+            // 2. Fallback to whole-Kelvin Temperature counter
+            if (maxC < 15 && _tempCounter != IntPtr.Zero)
+            {
+                foreach (var val in ReadCounterArray(_tempCounter))
+                {
+                    if (val < 200 || val > 420 || double.IsNaN(val)) continue;
                     double c = val - 273.15;
                     if (c >= 15 && c <= 125 && c > maxC)
                         maxC = c;
                 }
-                if (maxC >= 15) m.CpuTempC = (int)Math.Round(maxC);
+            }
+            if (maxC >= 15) m.CpuTempC = Math.Round(maxC, 1);
+
+            // 3. Hardware Throttle Reasons (> 0 indicates active ACPI thermal throttling)
+            if (_throttleCounter != IntPtr.Zero)
+            {
+                foreach (var val in ReadCounterArray(_throttleCounter))
+                {
+                    if (val > 0 && !double.IsNaN(val))
+                    {
+                        m.HardwareThrottleFlag = true;
+                        break;
+                    }
+                }
             }
         }
         catch { }
