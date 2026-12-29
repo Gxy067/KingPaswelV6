@@ -22,7 +22,7 @@ public class StatusGaugeControl : FrameworkElement
     public int Maximum { get => (int)GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
     public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
 
-    private static readonly FontFamily DisplayFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Kanit");
+    private static readonly FontFamily DisplayFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Prompt");
     private static readonly FontFamily MonoFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#JetBrains Mono");
 
     private static readonly Typeface UiBold = new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);

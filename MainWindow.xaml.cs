@@ -48,6 +48,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
+        AppSettingsService.ApplyFont(AppSettingsService.Current.FontId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
         _cleanupView = new CleanupView(_cleanup);
         _fivemView = new FiveMManagerView(_fivemService);
@@ -352,7 +353,7 @@ public partial class MainWindow : Window
     private async Task CaptureVerificationScreenshotsAsync(string outDir)
     {
         Directory.CreateDirectory(outDir);
-        string[] navs = { "home", "fivem", "amd", "settings" };
+        string[] navs = { "home", "amd", "settings" };
         foreach (var nav in navs)
         {
             Navigate(nav);
@@ -369,25 +370,22 @@ public partial class MainWindow : Window
             });
         }
 
-        // Capture live theme switching check on FiveM Manager (AMD Red & Cyber Blue)
-        string origTheme = AppSettingsService.CurrentTheme.Id;
-        foreach (var (tid, view) in new[] { ("amd", "fivem"), ("blue", "fivem") })
+        // Capture Thai font comparison on AMD page (Chakra Petch)
+        string origFont = AppSettingsService.CurrentFont.Id;
+        Dispatcher.Invoke(() => AppSettingsService.ApplyFont("chakra", save: false, raiseEvent: true));
+        Navigate("amd");
+        await Task.Delay(320);
+        Dispatcher.Invoke(() =>
         {
-            Dispatcher.Invoke(() => AppSettingsService.ApplyTheme(tid, save: false, raiseEvent: true));
-            Navigate(view);
-            await Task.Delay(320);
-            Dispatcher.Invoke(() =>
-            {
-                UpdateLayout();
-                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(this);
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-                using var fs = File.Create(System.IO.Path.Combine(outDir, $"theme_{tid}_{view}.png"));
-                enc.Save(fs);
-            });
-        }
-        Dispatcher.Invoke(() => AppSettingsService.ApplyTheme(origTheme, save: false, raiseEvent: true));
+            UpdateLayout();
+            var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            rtb.Render(this);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(System.IO.Path.Combine(outDir, "font_chakra_amd.png"));
+            enc.Save(fs);
+        });
+        Dispatcher.Invoke(() => AppSettingsService.ApplyFont(origFont, save: false, raiseEvent: true));
     }
 
     private void TickTelemetry()

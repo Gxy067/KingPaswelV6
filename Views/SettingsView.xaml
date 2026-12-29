@@ -4,13 +4,13 @@
              xmlns:ctrl="clr-namespace:KingPaswel.Controls"
              Background="Transparent">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="18,10,18,16">
+        <StackPanel Margin="18,10,18,14">
             <!-- Header -->
-            <StackPanel Margin="0,0,0,18">
+            <StackPanel Margin="0,0,0,14">
                 <TextBlock Text="PREFERENCES &amp; PRESETS" FontSize="10" FontWeight="Bold"
                            Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                 <TextBlock x:Name="TxtTitle" Text="Settings" FontSize="26" FontWeight="Bold"
-                           Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{StaticResource DisplayFont}"/>
+                           Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
             </StackPanel>
 
             <!-- 1. THEME ACCENT PICKER -->
@@ -49,7 +49,51 @@
                 </StackPanel>
             </Border>
 
-            <!-- 2. LANGUAGE PICKER (TH / EN) -->
+            <!-- 2. THAI FONT PICKER -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock x:Name="TxtFontHdr" Text="ฟอนต์ภาษาไทย (Thai Font)" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock x:Name="TxtFontSub" Text="เลือกฟอนต์ไทยที่ชอบ — เปลี่ยนสดทันทีทั้งโปรแกรมโดยไม่ต้องรีสตาร์ต"
+                               FontSize="12" Foreground="#989FB5" Margin="0,3,0,12"/>
+                    <UniformGrid Columns="2">
+                        <Button x:Name="BtnFontPrompt" Margin="0,0,8,8" Padding="14,11" Style="{StaticResource DarkGlassButton}" Click="FontBtn_Click" Tag="prompt">
+                            <StackPanel>
+                                <TextBlock Text="Prompt (แนะนำ)" FontSize="13.5" FontWeight="SemiBold"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Prompt"/>
+                                <TextBlock Text="ตัวอย่างภาษาไทย · ปรับแต่งประสิทธิภาพเกม" FontSize="11" Opacity="0.82"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Prompt"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnFontChakra" Margin="0,0,0,8" Padding="14,11" Style="{StaticResource DarkGlassButton}" Click="FontBtn_Click" Tag="chakra">
+                            <StackPanel>
+                                <TextBlock Text="Chakra Petch (เกมมิ่งเท่ๆ)" FontSize="13.5" FontWeight="SemiBold"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Chakra Petch"/>
+                                <TextBlock Text="ตัวอย่างภาษาไทย · ปรับแต่งประสิทธิภาพเกม" FontSize="11" Opacity="0.82"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Chakra Petch"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnFontMitr" Margin="0,0,8,0" Padding="14,11" Style="{StaticResource DarkGlassButton}" Click="FontBtn_Click" Tag="mitr">
+                            <StackPanel>
+                                <TextBlock Text="Mitr (โค้งมนละมุน)" FontSize="13.5" FontWeight="SemiBold"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Mitr"/>
+                                <TextBlock Text="ตัวอย่างภาษาไทย · ปรับแต่งประสิทธิภาพเกม" FontSize="11" Opacity="0.82"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#Mitr"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnFontIbm" Padding="14,11" Style="{StaticResource DarkGlassButton}" Click="FontBtn_Click" Tag="ibm">
+                            <StackPanel>
+                                <TextBlock Text="IBM Plex Sans Thai (คลีน)" FontSize="13.5" FontWeight="SemiBold"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai"/>
+                                <TextBlock Text="ตัวอย่างภาษาไทย · ปรับแต่งประสิทธิภาพเกม" FontSize="11" Opacity="0.82"
+                                           FontFamily="/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. LANGUAGE PICKER (TH / EN) -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
                 <Grid>

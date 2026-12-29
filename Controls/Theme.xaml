@@ -52,8 +52,8 @@
         <GradientStop Color="#00FF9F1A" Offset="1"/>
     </RadialGradientBrush>
 
-    <FontFamily x:Key="UiFont">/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
-    <FontFamily x:Key="DisplayFont">/KingPaswel;component/Assets/Fonts/#Kanit, /KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
+    <FontFamily x:Key="UiFont">/KingPaswel;component/Assets/Fonts/#Prompt, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">/KingPaswel;component/Assets/Fonts/#Prompt, /KingPaswel;component/Assets/Fonts/#Kanit, Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">/KingPaswel;component/Assets/Fonts/#JetBrains Mono, Consolas</FontFamily>
 
     <!-- Amber-Gold Glowing Pill Toggle Switch -->
@@ -150,7 +150,7 @@
     <Style x:Key="KingPaswelCheckBox" TargetType="CheckBox">
         <Setter Property="Foreground" Value="#E4E7F0"/>
         <Setter Property="FontSize" Value="12"/>
-        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -182,7 +182,7 @@
     <Style x:Key="PrimaryAmberButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource AmberGradient}"/>
         <Setter Property="Foreground" Value="#0A0A0C"/>
-        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -260,7 +260,7 @@
         <Setter Property="Foreground" Value="#E6E9F2"/>
         <Setter Property="BorderBrush" Value="#2A2D3B"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource UiFont}"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Cursor" Value="Hand"/>

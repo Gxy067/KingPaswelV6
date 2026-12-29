@@ -24,7 +24,7 @@
                         <TextBlock x:Name="TxtEyebrow" Text="TWEAKS 01" FontSize="10" FontWeight="Bold"
                                    Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtPageTitle" Text="CPU" FontSize="24" FontWeight="Bold"
-                                   Foreground="#FFFFFF" Margin="0,1,0,0" FontFamily="{StaticResource DisplayFont}"/>
+                                   Foreground="#FFFFFF" Margin="0,1,0,0" FontFamily="{DynamicResource DisplayFont}"/>
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

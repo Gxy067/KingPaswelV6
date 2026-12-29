@@ -12,7 +12,7 @@
     <RootNamespace>KingPaswel</RootNamespace>
     <ApplicationIcon>Assets\kingpaswel.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.1</Version>
+    <Version>2.4.2</Version>
     <Product>KingPaswel</Product>
   </PropertyGroup>
 

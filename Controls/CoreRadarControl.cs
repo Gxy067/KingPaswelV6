@@ -52,8 +52,8 @@ public class CoreRadarControl : FrameworkElement
     public int DiskPercent { get => (int)GetValue(DiskPercentProperty); set => SetValue(DiskPercentProperty, value); }
     public string DiskSubText { get => (string)GetValue(DiskSubTextProperty); set => SetValue(DiskSubTextProperty, value); }
 
-    private static readonly FontFamily DisplayFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Kanit");
-    private static readonly FontFamily UiFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#IBM Plex Sans Thai");
+    private static readonly FontFamily DisplayFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Prompt");
+    private static readonly FontFamily UiFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Prompt");
     private static readonly FontFamily MonoFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#JetBrains Mono");
 
     private static readonly Typeface UiBold = new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);

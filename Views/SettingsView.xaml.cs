@@ -28,9 +28,17 @@ public partial class SettingsView : UserControl
         BtnLangTh.Style = (Style)FindResource(en ? "DarkGlassButton" : "PrimaryAmberButton");
         BtnLangEn.Style = (Style)FindResource(en ? "PrimaryAmberButton" : "DarkGlassButton");
 
+        string fontId = AppSettingsService.CurrentFont.Id;
+        BtnFontPrompt.Style = (Style)FindResource(fontId == "prompt" ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnFontChakra.Style = (Style)FindResource(fontId == "chakra" ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnFontMitr.Style = (Style)FindResource(fontId == "mitr" ? "PrimaryAmberButton" : "DarkGlassButton");
+        BtnFontIbm.Style = (Style)FindResource(fontId == "ibm" ? "PrimaryAmberButton" : "DarkGlassButton");
+
         TxtTitle.Text = AppSettingsService.T("ตั้งค่า & พรีเซ็ต", "Settings & Presets");
         TxtThemeHdr.Text = AppSettingsService.T("สีธีมโปรแกรม (Theme Accent)", "Theme Accent Color");
         TxtThemeSub.Text = AppSettingsService.T("เลือกสีธีมหลักของโปรแกรม (เปลี่ยนทันทีทั้งหน้าจอ)", "Choose the primary accent color (applies instantly)");
+        TxtFontHdr.Text = AppSettingsService.T("ฟอนต์ภาษาไทย (Thai Font)", "Thai Font Style");
+        TxtFontSub.Text = AppSettingsService.T("เลือกฟอนต์ไทยที่ชอบ — เปลี่ยนสดทันทีทั้งโปรแกรมโดยไม่ต้องรีสตาร์ต", "Pick your preferred Thai font — switches live across the app");
         TxtLangHdr.Text = AppSettingsService.T("ภาษา (Language)", "Language");
         TxtLangSub.Text = AppSettingsService.T("สลับภาษาเมนูและปุ่มควบคุมระหว่างไทยและอังกฤษ", "Switch UI menus and button labels between Thai and English");
         TxtPresetHdr.Text = AppSettingsService.T("ส่งออก / นำเข้าพรีเซ็ต (.json)", "Export / Import Preset (.json)");
@@ -47,6 +55,14 @@ public partial class SettingsView : UserControl
         AppSettingsService.ApplyTheme(id);
         RefreshSelectionVisuals();
         LogMessage?.Invoke($"เปลี่ยนสีธีมเป็น {AppSettingsService.CurrentTheme.NameEn} แล้ว");
+    }
+
+    private void FontBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string id) return;
+        AppSettingsService.ApplyFont(id);
+        RefreshSelectionVisuals();
+        LogMessage?.Invoke($"เปลี่ยนฟอนต์ภาษาไทยเป็น {AppSettingsService.CurrentFont.Label} แล้ว");
     }
 
     private void LangBtn_Click(object sender, RoutedEventArgs e)

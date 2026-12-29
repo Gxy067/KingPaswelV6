@@ -6,11 +6,13 @@ using System.Windows.Media;
 namespace KingPaswel.Services;
 
 public record AccentTheme(string Id, string NameTh, string NameEn, Color Main, Color Light, Color Dark, Color CardTint, Color BorderTint);
+public record ThaiFontPreset(string Id, string Label, string FamilySpec, string DisplaySpec);
 
 public class AppSettingsData
 {
     public string ThemeId { get; set; } = "amber";
     public string Language { get; set; } = "th";
+    public string FontId { get; set; } = "prompt";
     public bool AutoGameBoost { get; set; } = true;
     public string FiveMPriority { get; set; } = "High";
     public long FiveMAffinityMask { get; set; } = 0; // 0 = All cores
@@ -50,11 +52,28 @@ public static class AppSettingsService
             Color.FromRgb(0x0D, 0x1E, 0x2B), Color.FromRgb(0x1D, 0x5C, 0x7D))
     };
 
+    public static readonly IReadOnlyList<ThaiFontPreset> Fonts = new List<ThaiFontPreset>
+    {
+        new("prompt", "Prompt (แนะนำ · สวยทันสมัย)",
+            "/KingPaswel;component/Assets/Fonts/#Prompt, Segoe UI",
+            "/KingPaswel;component/Assets/Fonts/#Prompt, /KingPaswel;component/Assets/Fonts/#Kanit, Segoe UI"),
+        new("chakra", "Chakra Petch (เกมมิ่งเท่ๆ)",
+            "/KingPaswel;component/Assets/Fonts/#Chakra Petch, Segoe UI",
+            "/KingPaswel;component/Assets/Fonts/#Chakra Petch, Segoe UI"),
+        new("mitr", "Mitr (โค้งมนละมุน)",
+            "/KingPaswel;component/Assets/Fonts/#Mitr, Segoe UI",
+            "/KingPaswel;component/Assets/Fonts/#Mitr, Segoe UI"),
+        new("ibm", "IBM Plex Sans Thai (คลีน)",
+            "/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI",
+            "/KingPaswel;component/Assets/Fonts/#Kanit, /KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI")
+    };
+
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KingPaswel", "settings.json");
 
     public static AppSettingsData Current { get; private set; } = Load();
     public static AccentTheme CurrentTheme { get; private set; } = Themes[0];
+    public static ThaiFontPreset CurrentFont { get; private set; } = Fonts[0];
     public static bool IsEnglish => string.Equals(Current.Language, "en", StringComparison.OrdinalIgnoreCase);
 
     public static event Action? ThemeOrLanguageChanged;
@@ -158,6 +177,23 @@ public static class AppSettingsService
                     new(Color.FromArgb(0x0C, m.R, m.G, m.B), 0.45),
                     new(Color.FromArgb(0x00, m.R, m.G, m.B), 1.0)
                 });
+        }
+
+        if (save) Save();
+        if (raiseEvent) ThemeOrLanguageChanged?.Invoke();
+    }
+
+    public static void ApplyFont(string fontId, bool save = true, bool raiseEvent = true)
+    {
+        var preset = Fonts.FirstOrDefault(f => f.Id.Equals(fontId, StringComparison.OrdinalIgnoreCase)) ?? Fonts[0];
+        CurrentFont = preset;
+        Current.FontId = preset.Id;
+
+        var res = Application.Current?.Resources;
+        if (res != null)
+        {
+            res["UiFont"] = new FontFamily(preset.FamilySpec);
+            res["DisplayFont"] = new FontFamily(preset.DisplaySpec);
         }
 
         if (save) Save();
