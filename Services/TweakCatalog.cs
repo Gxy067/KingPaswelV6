@@ -110,7 +110,7 @@ public static class TweakCatalog
         };
     }
 
-    private static (bool found, string subKey, string name, string driver) DetectAmdAdapter()
+    public static (bool found, string subKey, string name, string driver) DetectAmdAdapter()
     {
         const string classRoot = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
         try
@@ -137,6 +137,67 @@ public static class TweakCatalog
         }
         catch { }
         return (false, $@"{classRoot}\0000", "AMD Radeon (ไม่พบการ์ดจอ)", "");
+    }
+
+    public static bool HasNvidiaAdapter()
+    {
+        const string classRoot = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+        try
+        {
+            using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Default);
+            using var disp = root.OpenSubKey(classRoot, false);
+            if (disp != null)
+            {
+                foreach (var sub in disp.GetSubKeyNames())
+                {
+                    if (sub.Length != 4 || !sub.All(char.IsDigit)) continue;
+                    using var ad = disp.OpenSubKey(sub, false);
+                    var desc = ad?.GetValue("DriverDesc")?.ToString() ?? "";
+                    var prov = ad?.GetValue("ProviderName")?.ToString() ?? "";
+                    if (desc.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+                        prov.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>
+    /// Selects ALL best safe performance tweaks across every category for One-Click QUICK BOOST:
+    /// skips IsRisky items (security/thermal safety), skips conflicting Low/Balanced alternatives,
+    /// and applies AMD/NVIDIA profiles only when matching hardware is present.
+    /// </summary>
+    public static List<TweakItem> GetQuickBoostTargets(IEnumerable<TweakPageModel> pages)
+    {
+        bool hasAmd = DetectAmdAdapter().found;
+        bool hasNvidia = HasNvidiaAdapter();
+        var targets = new List<TweakItem>();
+
+        foreach (var page in pages)
+        {
+            if (page.NavId == "amd" && !hasAmd) continue;
+            if (page.NavId == "nvidia" && !hasNvidia) continue;
+
+            foreach (var item in page.Sections.SelectMany(s => s.Groups).SelectMany(g => g.Items))
+            {
+                if (item.IsRisky) continue;
+                if (item.Kind == TweakActionKind.InfoOnly) continue;
+
+                // Resolve mutually exclusive groups to the single BEST performance choice
+                if (item.IsMutuallyExclusive)
+                {
+                    if (item.Id is "plan_kingtry" or "amd_prof_esports" or "nv_er1")
+                        targets.Add(item);
+                    continue;
+                }
+
+                targets.Add(item);
+            }
+        }
+
+        return targets;
     }
 
     private static TweakPageModel BuildAmdPage()

@@ -32,6 +32,7 @@ public partial class MainWindow : Window
     private readonly HashSet<int> _fivemAutoAppliedPids = new();
     private UpdateCheckResult? _availableUpdate;
     private bool _isUpdating;
+    private bool _isQuickBoosting;
     private bool _allowClose;
     private int _tickCount;
     private readonly List<TweakPageModel> _pages;
@@ -164,7 +165,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.4.0 initialized");
+        _logView.Add("KingPaswel v3.5.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -219,7 +220,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.4.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.5.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -329,8 +330,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.5.0", "3.4.0") && !UpdateService.IsNewerVersion("v3.3.2", "3.4.0") && !UpdateService.IsNewerVersion("3.4.0", "3.4.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.5.0 > 3.4.0, v3.3.2 <= 3.4.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.6.0", "3.5.0") && !UpdateService.IsNewerVersion("v3.4.0", "3.5.0") && !UpdateService.IsNewerVersion("3.5.0", "3.5.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.6.0 > 3.5.0, v3.4.0 <= 3.5.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -572,6 +573,15 @@ public partial class MainWindow : Window
         _telemetry.SetCpuHardwareSensorEnabled(prevSensor);
         Check("CPU Hardware Sensor [LHM + Toggle]", !string.IsNullOrEmpty(offStatus),
             $"PawnIO={CpuHardwareTempService.IsPawnIoInstalled()}, Status={_telemetry.CpuSensorStatus}");
+
+        // 40. Verify QUICK BOOST MAX safe target selector (read-only)
+        var qbTargets = TweakCatalog.GetQuickBoostTargets(_pages);
+        bool qbSafe = qbTargets.Count > 80 &&
+                      qbTargets.All(i => !i.IsRisky) &&
+                      qbTargets.All(i => i.Id != "plan_low" && i.Id != "amd_prof_balanced") &&
+                      qbTargets.Any(i => i.Id == "plan_kingtry");
+        Check("QUICK BOOST MAX [Safe Best Tweaks]", qbSafe,
+            $"Targets={qbTargets.Count}, RiskyIncluded=0, HasPlan={qbTargets.Any(i => i.Id == "plan_kingtry")}, HasAmdEsports={qbTargets.Any(i => i.Id == "amd_prof_esports")}");
 
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
@@ -935,13 +945,151 @@ public partial class MainWindow : Window
         }
     }
 
-    private void HandleBoost()
+    private async void HandleBoost()
     {
+        if (_isQuickBoosting) return;
+        _isQuickBoosting = true;
         _sound.PlayClick();
-        var (freedMb, trimmed) = _cleanup.ReduceMemory();
-        _logView.Add($"QUICK BOOST สำเร็จ - คืนแรม {freedMb} MB จาก {trimmed} โปรเซส");
-        SetStatusTemporary("BOOSTED");
-        TickTelemetry();
+        _homeView.SetQuickBoostBusy(true, AppSettingsService.T("กำลังบูสต์...", "BOOSTING..."));
+        SetStatusTemporary("BOOSTING...");
+
+        try
+        {
+            bool isAdmin = TweakEngine.IsAdministrator();
+            if (!isAdmin)
+                _logView.Add("QUICK BOOST: ไม่ใช่สิทธิ์ Admin — บางค่า HKLM/DNS/Standby อาจข้ามไป");
+
+            var targets = TweakCatalog.GetQuickBoostTargets(_pages);
+            int totalRiskySkipped = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count(i => i.IsRisky);
+
+            int applied = 0, alreadyOn = 0, failed = 0;
+            long freedMb = 0;
+            int trimmed = 0;
+            string standbyNote = "";
+            string dnsNote = "";
+            int gamesBoosted = 0;
+
+            await Task.Run(async () =>
+            {
+                // 1. Force Timer Resolution 0.5 ms
+                _telemetry.SetTimerResolution(true);
+
+                // 2. Apply ALL best safe tweaks (backs up originals to backup.json first!)
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    var item = targets[i];
+                    if (item.IsAppliedOnMachine && item.IsEnabled)
+                    {
+                        alreadyOn++;
+                        continue;
+                    }
+
+                    // Keep mutually exclusive siblings unchecked in UI model
+                    if (item.IsMutuallyExclusive)
+                    {
+                        foreach (var page in _pages)
+                        {
+                            foreach (var grp in page.Sections.SelectMany(s => s.Groups))
+                            {
+                                if (grp.Items.Contains(item))
+                                {
+                                    foreach (var sib in grp.Items)
+                                    {
+                                        if (sib != item) { sib.IsEnabled = false; sib.IsAppliedOnMachine = false; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    var (ok, _) = _engine.ApplyItem(item, true);
+                    if (ok)
+                    {
+                        item.IsAppliedOnMachine = true;
+                        item.IsEnabled = true;
+                        applied++;
+                    }
+                    else
+                    {
+                        failed++;
+                    }
+
+                    if (i % 15 == 0)
+                    {
+                        int pct = (int)((i + 1) * 100.0 / Math.Max(1, targets.Count));
+                        Dispatcher.Invoke(() => _homeView.SetQuickBoostBusy(true, $"{pct}%"));
+                    }
+                }
+
+                // Refresh all group stats & Power Plan name
+                _telemetry.RefreshPowerPlan();
+                foreach (var grp in _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups))
+                    grp.RefreshStats();
+
+                // 3. Auto-select fastest DNS via Multi-DNS Race (when Admin)
+                try
+                {
+                    var race = await _dns.RaceAllDnsAsync(2);
+                    var winner = race.FirstOrDefault(r => r.IsWinner);
+                    if (winner != null)
+                    {
+                        if (isAdmin)
+                        {
+                            var (dOk, _) = _dns.ApplyPreset(winner.Preset);
+                            dnsNote = dOk
+                                ? $"DNS เร็วสุด: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)"
+                                : $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)";
+                        }
+                        else
+                        {
+                            dnsNote = $"DNS แนะนำ: {winner.Preset.Label} ({winner.Result.AvgMs:0.0} ms)";
+                        }
+                    }
+                }
+                catch { }
+
+                // 4. Enable Auto Game Booster & boost currently running games
+                _gameBooster.AutoBoostEnabled = true;
+                var games = _gameBooster.ScanRunningGames();
+                if (games.Count > 0)
+                {
+                    var (bCnt, _) = _gameBooster.BoostGames(games);
+                    gamesBoosted = bCnt;
+                }
+
+                // 5. Trim RAM & Purge Standby Memory List
+                (freedMb, trimmed) = _cleanup.ReduceMemory();
+                if (isAdmin)
+                {
+                    var (pOk, _, pMsg) = _standby.PurgeStandbyList();
+                    if (pOk) standbyNote = pMsg;
+                }
+            });
+
+            _homeView.SetAutoBoostChecked(true);
+            _tray.SyncStates(_telemetry.IsTimerForced, true);
+            _tweakView.RefreshVisuals();
+            TickTelemetry();
+
+            _logView.Add(AppSettingsService.T(
+                $"⚡ QUICK BOOST MAX สำเร็จ! ใช้ค่าใหม่ {applied} ค่า (เปิดอยู่แล้ว {alreadyOn} ค่า, ข้ามค่าเสี่ยง {totalRiskySkipped} ค่า{(failed > 0 ? $", ไม่สำเร็จ {failed} ค่า" : "")})",
+                $"⚡ QUICK BOOST MAX done! Applied {applied} new tweaks ({alreadyOn} already ON, skipped {totalRiskySkipped} risky{(failed > 0 ? $", {failed} failed" : "")})"));
+            _logView.Add($"   Timer 0.50 ms · RAM Trim +{freedMb} MB ({trimmed} procs){(gamesBoosted > 0 ? $" · Game Boosted: {gamesBoosted}" : "")}");
+            if (!string.IsNullOrEmpty(dnsNote)) _logView.Add($"   {dnsNote}");
+            if (!string.IsNullOrEmpty(standbyNote)) _logView.Add($"   {standbyNote}");
+
+            SetStatusTemporary($"BOOSTED {applied + alreadyOn} ON");
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"QUICK BOOST Error: {ex.Message}");
+            SetStatusTemporary("BOOST ERR");
+        }
+        finally
+        {
+            _homeView.SetQuickBoostBusy(false);
+            _isQuickBoosting = false;
+        }
     }
 
     private async void HandleBoostRunningGames()

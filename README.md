@@ -1,4 +1,4 @@
-# KingPaswel v3.4.0
+# KingPaswel v3.5.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -57,6 +57,7 @@
 - **Native Zero-Download CPU / GPU Temp** — อ่านอุณหภูมิการ์ดจอ **AMD Radeon** (`atiadlxx.dll`: Overdrive5 / ADL2 PMLog), **NVIDIA GeForce** (`nvapi64.dll` + `nvidia-smi` fallback) และ **CPU** (Windows PDH `High Precision Temperature` + `Throttle Reasons`) โดย **ไม่ต้องลงโปรแกรมเสริม** และไม่ใช้ `WinRing0` (ปลอดภัยจาก Defender / Anti-Cheat)
 - **Interactive Animated Radar HUD** — ชี้เมาส์ที่ส่วน `CPU` / `MEMORY` / `GPU` / `STORAGE` บนเกจเรดาร์หน้า `Dashboard` เพื่อสลับแสดงตัวเลข ชื่อหมวด และรายละเอียดกลางวงกลมพร้อมอนิเมชันลื่นๆ (ตัวเลขไล่ค่า, ป๊อปสเกล, เฟด, ไฮไลต์เสี้ยววงกลม)
 - **Embedded CPU Temp Sensor (`LibreHardwareMonitorLib 0.9.6` + PawnIO)** — ฝังตัวอ่านอุณหภูมิ **CPU Package / Core** ไว้ในตัวโปรแกรมโดยตรง แสดง **`● CPU XX°C · ● GPU YY°C`** ตรงกลางวงล้อเรดาร์ทันที (พร้อมสวิตช์เปิด-ปิดในหน้า `Settings` เพื่อปิดตอนเล่นเกมที่ใช้ Anti-Cheat เข้ม)
+- **QUICK BOOST MAX (One-Click Apply All Best Tweaks)** — กดปุ่ม **`QUICK BOOST`** / **`บูสต์ด่วน`** ปุ่มเดียวจะใช้ค่าที่ปลอดภัยและแรงที่สุดทั้งหมดอัตโนมัติ (`CPU`, `Mouse & Keyboard`, `Network`, `Net Tweak`, `Windows`, `Timer 0.5 ms`, `KINGPASWEL Max Performance Power Plan`, `AMD Esports` / `NVIDIA` ตามการ์ดจอจริง) พร้อมแข่งสลับ **DNS เร็วสุด**, Boost เกมที่เปิดอยู่ และล้าง **RAM + Standby List** (ข้ามค่า `RISKY` ทั้งหมด และสำรองค่าเดิมลง `backup.json` ให้อัตโนมัติ)
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

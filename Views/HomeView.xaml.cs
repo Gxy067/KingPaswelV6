@@ -128,6 +128,13 @@ public partial class HomeView : UserControl
     }
 
     public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;
+    public void SetQuickBoostBusy(bool busy, string? customLabel = null)
+    {
+        BtnBoost.IsEnabled = !busy;
+        TxtBtnBoost.Text = busy
+            ? (customLabel ?? AppSettingsService.T("กำลังบูสต์...", "BOOSTING..."))
+            : AppSettingsService.T("บูสต์ด่วน", "QUICK BOOST");
+    }
     public void SimulateRadarHover(string? sector) => Radar.SetHoveredSectorForTest(sector, instant: true);
     public string? RadarHoveredSector => Radar.HoveredSector;
 
