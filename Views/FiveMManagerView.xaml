@@ -7,12 +7,12 @@
         <StackPanel Margin="16,8,16,16">
             <!-- Header Card -->
             <Border Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                    CornerRadius="14" Padding="18,13" Margin="0,0,0,12">
+                    CornerRadius="14" Padding="18,13" Margin="0,0,0,10">
                 <Grid>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="TxtEyebrow" Text="GAME TUNING // FIVEM" FontSize="10" FontWeight="Bold"
+                        <TextBlock x:Name="TxtEyebrow" Text="GAME TUNING // FIVEM SUITE" FontSize="10" FontWeight="Bold"
                                    Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock x:Name="TxtTitle" Text="FiveM Affinity &amp; Priority" FontSize="24" FontWeight="Bold"
+                        <TextBlock x:Name="TxtTitle" Text="FiveM Manager" FontSize="24" FontWeight="Bold"
                                    Foreground="#FFFFFF" Margin="0,1,0,0" FontFamily="{DynamicResource DisplayFont}"/>
                     </StackPanel>
 
@@ -29,149 +29,352 @@
                 </Grid>
             </Border>
 
-            <!-- Live Status Banner + Detected Processes -->
-            <Border ctrl:HoverFx.Mode="card" Background="{DynamicResource AmberHeroBg}"
-                    BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
-                    CornerRadius="14" Padding="16,12" Margin="0,0,0,12">
-                <StackPanel>
-                    <Grid Margin="0,0,0,8">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse x:Name="DotStatus" Width="8" Height="8" Fill="#6B7280" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="TxtProcStatus" Text="ไม่พบ FiveM ที่กำลังเปิดอยู่"
-                                       FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
-                        </StackPanel>
-                        <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
-                                BorderThickness="0.8" CornerRadius="7" Padding="9,3" HorizontalAlignment="Right">
-                            <TextBlock x:Name="TxtRegState" Text="IFEO: Default" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
-                        </Border>
-                    </Grid>
+            <!-- Sub-Tab Pills -->
+            <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
+                <Button x:Name="TabAffinity" Content="Affinity &amp; Priority" Style="{StaticResource PrimaryAmberButton}"
+                        Padding="15,7" FontSize="12" Margin="0,0,8,0" Click="TabAffinity_Click"/>
+                <Button x:Name="TabCacheGfx" Content="Cache &amp; Graphics" Style="{StaticResource DarkGlassButton}"
+                        Padding="15,7" FontSize="12" Margin="0,0,8,0" Click="TabCacheGfx_Click"/>
+                <Button x:Name="TabServerPing" Content="Server Ping" Style="{StaticResource DarkGlassButton}"
+                        Padding="15,7" FontSize="12" Click="TabServerPing_Click"/>
+            </StackPanel>
 
-                    <ItemsControl x:Name="ProcList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#12141C" BorderBrush="#262938" BorderThickness="1"
-                                        CornerRadius="9" Padding="11,7" Margin="0,0,0,5">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Background="{DynamicResource AmberTintBgBrush}"
-                                                BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.7"
-                                                CornerRadius="5" Padding="6,1.5" Margin="0,0,9,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Role}" FontSize="9.5" FontWeight="Bold"
-                                                       Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
-                                        </Border>
-                                        <TextBlock Grid.Column="1" Text="{Binding ProcessName}" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="#FFFFFF" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding MemoryMb, StringFormat='{}{0:0} MB'}"
-                                                   FontSize="11" Foreground="#A4AABF" FontFamily="{StaticResource MonoFont}"
-                                                   Margin="12,0" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="3" Text="{Binding PriorityText}"
-                                                   FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}"
-                                                   FontFamily="{StaticResource MonoFont}" Margin="10,0" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="4" Text="{Binding AffinityText}"
-                                                   FontSize="10.5" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"
-                                                   VerticalAlignment="Center"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- 2-Column Tuning Cards: Left Priority | Right Affinity Core Matrix -->
-            <Grid Margin="0,0,0,12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1*"/>
-                    <ColumnDefinition Width="1.45*"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- CPU PRIORITY CARD -->
-                <Border Grid.Column="0" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                        CornerRadius="14" Padding="16,14" Margin="0,0,10,0">
+            <!-- ===================== TAB 1: AFFINITY & PRIORITY ===================== -->
+            <StackPanel x:Name="PanelAffinity">
+                <!-- Live Status Banner + Detected Processes -->
+                <Border ctrl:HoverFx.Mode="card" Background="{DynamicResource AmberHeroBg}"
+                        BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                        CornerRadius="14" Padding="16,12" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock x:Name="TxtPrioHdr" Text="CPU PRIORITY" FontSize="11" FontWeight="Bold"
-                                   Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock x:Name="TxtPrioSub" Text="เลือกลำดับความสำคัญ CPU ให้ FiveM (แนะนำ High)"
-                                   FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,12"/>
-
-                        <UniformGrid x:Name="PriorityGrid" Columns="2" Margin="0,0,0,10"/>
-
-                        <Border x:Name="RealTimeWarning" Visibility="Collapsed"
-                                Background="#2A1215" BorderBrush="#EF4444" BorderThickness="0.9"
-                                CornerRadius="8" Padding="10,7" Margin="0,2,0,8">
-                            <TextBlock x:Name="TxtRtWarn" Text="⚠ RealTime อาจทำให้เมาส์/คีย์บอร์ดกระตุก แนะนำ High แทน"
-                                       FontSize="10.5" Foreground="#FCA5A5" TextWrapping="Wrap"/>
-                        </Border>
-
-                        <CheckBox x:Name="ChkIncludeSub" Style="{StaticResource KingPaswelCheckBox}"
-                                  Content="ปรับรวม SubProcess / ChromeBrowser ด้วย" Margin="2,4,0,0"
-                                  Click="ChkIncludeSub_Click"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- CPU CORE AFFINITY MANAGER CARD -->
-                <Border Grid.Column="1" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                        CornerRadius="14" Padding="16,14">
-                    <StackPanel>
-                        <Grid>
-                            <StackPanel>
-                                <TextBlock x:Name="TxtAffHdr" Text="CPU AFFINITY MANAGER" FontSize="11" FontWeight="Bold"
-                                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                                <TextBlock x:Name="TxtAffSub" Text="เลือกคอร์/เธรด CPU ที่ให้ FiveM ทำงาน"
-                                           FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0"/>
+                        <Grid Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="DotStatus" Width="8" Height="8" Fill="#6B7280" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TxtProcStatus" Text="ไม่พบ FiveM ที่กำลังเปิดอยู่"
+                                           FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                             </StackPanel>
                             <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
-                                    BorderThickness="0.8" CornerRadius="7" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Top">
-                                <TextBlock x:Name="TxtMaskSummary" Text="All · 0xF" FontSize="10.5" FontWeight="Bold"
+                                    BorderThickness="0.8" CornerRadius="7" Padding="9,3" HorizontalAlignment="Right">
+                                <TextBlock x:Name="TxtRegState" Text="IFEO: Default" FontSize="10.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                             </Border>
                         </Grid>
 
-                        <!-- Quick Affinity Presets -->
-                        <WrapPanel Margin="0,10,0,10">
-                            <Button Content="All Cores" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="all" Click="PresetBtn_Click"/>
-                            <Button Content="No Core 0" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="nocore0" Click="PresetBtn_Click"/>
-                            <Button Content="Physical (Even)" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="even" Click="PresetBtn_Click"/>
-                            <Button Content="Odd Threads" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="odd" Click="PresetBtn_Click"/>
-                            <Button Content="First Half" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="firsthalf" Click="PresetBtn_Click"/>
-                            <Button Content="Last Half" Style="{StaticResource DarkGlassButton}"
-                                    Padding="10,4" FontSize="10.5" Margin="0,0,0,5" Tag="lasthalf" Click="PresetBtn_Click"/>
-                        </WrapPanel>
-
-                        <!-- Interactive CPU Core Toggle Matrix -->
-                        <WrapPanel x:Name="CoreGrid" Margin="0,0,0,4"/>
+                        <ItemsControl x:Name="ProcList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#12141C" BorderBrush="#262938" BorderThickness="1"
+                                            CornerRadius="9" Padding="11,7" Margin="0,0,0,5">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Background="{DynamicResource AmberTintBgBrush}"
+                                                    BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.7"
+                                                    CornerRadius="5" Padding="6,1.5" Margin="0,0,9,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Role}" FontSize="9.5" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding ProcessName}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="#FFFFFF" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding MemoryMb, StringFormat='{}{0:0} MB'}"
+                                                       FontSize="11" Foreground="#A4AABF" FontFamily="{StaticResource MonoFont}"
+                                                       Margin="12,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding PriorityText}"
+                                                       FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}"
+                                                       FontFamily="{StaticResource MonoFont}" Margin="10,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding AffinityText}"
+                                                       FontSize="10.5" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Border>
-            </Grid>
 
-            <!-- Action Buttons Bar -->
-            <Border Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
-                    CornerRadius="14" Padding="16,12">
-                <StackPanel>
-                    <WrapPanel>
-                        <Button x:Name="BtnApplyLive" Content="Apply to Running FiveM" Style="{StaticResource PrimaryAmberButton}"
-                                Padding="18,9" FontSize="12.5" Margin="0,0,10,6" Click="BtnApplyLive_Click"/>
-                        <Button x:Name="BtnSaveReg" Content="Save Persistent Priority (Registry)" Style="{StaticResource DarkGlassButton}"
-                                Padding="15,9" FontSize="12" Margin="0,0,10,6" Click="BtnSaveReg_Click"/>
-                        <Button x:Name="BtnClearReg" Content="Restore Default Priority" Style="{StaticResource DarkGlassButton}"
-                                Padding="15,9" FontSize="12" Margin="0,0,0,6" Click="BtnClearReg_Click"/>
-                    </WrapPanel>
-                    <TextBlock x:Name="TxtActionFeedback" Text="" FontSize="11.5"
-                               Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" Margin="2,4,0,0"/>
-                </StackPanel>
-            </Border>
+                <!-- 2-Column Tuning Cards: Left Priority | Right Affinity Core Matrix -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*"/>
+                        <ColumnDefinition Width="1.45*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- CPU PRIORITY CARD -->
+                    <Border Grid.Column="0" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="16,14" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtPrioHdr" Text="CPU PRIORITY" FontSize="11" FontWeight="Bold"
+                                       Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtPrioSub" Text="เลือกลำดับความสำคัญ CPU ให้ FiveM (แนะนำ High)"
+                                       FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,12"/>
+
+                            <UniformGrid x:Name="PriorityGrid" Columns="2" Margin="0,0,0,10"/>
+
+                            <Border x:Name="RealTimeWarning" Visibility="Collapsed"
+                                    Background="#2A1215" BorderBrush="#EF4444" BorderThickness="0.9"
+                                    CornerRadius="8" Padding="10,7" Margin="0,2,0,8">
+                                <TextBlock x:Name="TxtRtWarn" Text="⚠ RealTime อาจทำให้เมาส์/คีย์บอร์ดกระตุก แนะนำ High แทน"
+                                           FontSize="10.5" Foreground="#FCA5A5" TextWrapping="Wrap"/>
+                            </Border>
+
+                            <CheckBox x:Name="ChkIncludeSub" Style="{StaticResource KingPaswelCheckBox}"
+                                      Content="ปรับรวม SubProcess / ChromeBrowser ด้วย" Margin="2,4,0,0"
+                                      Click="ChkIncludeSub_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- CPU CORE AFFINITY MANAGER CARD -->
+                    <Border Grid.Column="1" ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="16,14">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtAffHdr" Text="CPU AFFINITY MANAGER" FontSize="11" FontWeight="Bold"
+                                               Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtAffSub" Text="เลือกคอร์/เธรด CPU ที่ให้ FiveM ทำงาน"
+                                               FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberTintBorderBrush}"
+                                        BorderThickness="0.8" CornerRadius="7" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <TextBlock x:Name="TxtMaskSummary" Text="All · 0xF" FontSize="10.5" FontWeight="Bold"
+                                               Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                            </Grid>
+
+                            <WrapPanel Margin="0,10,0,10">
+                                <Button Content="All Cores" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="all" Click="PresetBtn_Click"/>
+                                <Button Content="No Core 0" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="nocore0" Click="PresetBtn_Click"/>
+                                <Button Content="Physical (Even)" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="even" Click="PresetBtn_Click"/>
+                                <Button Content="Odd Threads" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="odd" Click="PresetBtn_Click"/>
+                                <Button Content="First Half" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,6,5" Tag="firsthalf" Click="PresetBtn_Click"/>
+                                <Button Content="Last Half" Style="{StaticResource DarkGlassButton}"
+                                        Padding="10,4" FontSize="10.5" Margin="0,0,0,5" Tag="lasthalf" Click="PresetBtn_Click"/>
+                            </WrapPanel>
+
+                            <WrapPanel x:Name="CoreGrid" Margin="0,0,0,4"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Action Buttons Bar -->
+                <Border Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="16,12">
+                    <StackPanel>
+                        <WrapPanel>
+                            <Button x:Name="BtnApplyLive" Content="Apply to Running FiveM" Style="{StaticResource PrimaryAmberButton}"
+                                    Padding="18,9" FontSize="12.5" Margin="0,0,10,6" Click="BtnApplyLive_Click"/>
+                            <Button x:Name="BtnSaveReg" Content="Save Persistent Priority (IFEO)" Style="{StaticResource DarkGlassButton}"
+                                    Padding="15,9" FontSize="12" Margin="0,0,10,6" Click="BtnSaveReg_Click"/>
+                            <Button x:Name="BtnClearReg" Content="Restore Default Priority" Style="{StaticResource DarkGlassButton}"
+                                    Padding="15,9" FontSize="12" Margin="0,0,0,6" Click="BtnClearReg_Click"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="TxtActionFeedback" Text="" FontSize="11.5"
+                                   Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" Margin="2,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- ===================== TAB 2: CACHE & GRAPHICS ===================== -->
+            <StackPanel x:Name="PanelCacheGfx" Visibility="Collapsed">
+                <!-- FiveM Cache & Citizen Cleaner -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="FIVEM CACHE &amp; CITIZEN CLEANER" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                <TextBlock x:Name="TxtCachePath" Text="%LOCALAPPDATA%\FiveM\FiveM.app\data"
+                                           FontSize="11" Foreground="#8E96B0" Margin="0,2,0,0" FontFamily="{StaticResource MonoFont}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="BtnScanCache" Content="สแกนแคช" Style="{StaticResource DarkGlassButton}"
+                                        Padding="14,6" FontSize="11.5" Margin="0,0,8,0" Click="BtnScanCache_Click"/>
+                                <Button x:Name="BtnCleanCache" Content="ล้างแคชที่เลือก" Style="{StaticResource PrimaryAmberButton}"
+                                        Padding="15,6" FontSize="11.5" Click="BtnCleanCache_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <ItemsControl x:Name="CacheList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border ctrl:HoverFx.Mode="row" Background="#12141C" BorderBrush="#262938" BorderThickness="1"
+                                            CornerRadius="10" Padding="14,10" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                                <TextBlock Text="{Binding Description}" FontSize="11" Foreground="#989FB5" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Background="{DynamicResource AmberTintBgBrush}"
+                                                    BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="0.8"
+                                                    CornerRadius="7" Padding="10,3.5" Margin="14,0,16,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SizeText}" FontSize="11.5" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                            </Border>
+                                            <ToggleButton Grid.Column="2" Style="{StaticResource KingPaswelToggle}"
+                                                          IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="TxtCacheFeedback" Text="ปลอดภัย · ไม่ลบเซฟเกม ไฟล์ตั้งค่า หรือโฟลเดอร์ data\cache\game"
+                                   FontSize="11" Foreground="{DynamicResource AmberLightBrush}" Margin="2,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- FiveM Graphics / citizen Preset Switcher (gta5_settings.xml) -->
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="16,14">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="GRAPHICS PRESET SWITCHER (gta5_settings.xml)" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                <TextBlock x:Name="TxtGfxPath" Text="%APPDATA%\CitizenFX\gta5_settings.xml"
+                                           FontSize="11" Foreground="#8E96B0" Margin="0,2,0,0" FontFamily="{StaticResource MonoFont}"/>
+                            </StackPanel>
+                            <Button x:Name="BtnRestoreGfx" Content="คืนค่าไฟล์เดิม (Backup)" Style="{StaticResource DarkGlassButton}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Padding="13,6" FontSize="11.5" Click="BtnRestoreGfx_Click"/>
+                        </Grid>
+
+                        <UniformGrid Columns="3" Margin="0,2,0,8">
+                            <Border ctrl:HoverFx.Mode="chip" Background="#12141C" BorderBrush="#262938" BorderThickness="1"
+                                    CornerRadius="12" Padding="14,12" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="FPS Max" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="เน้นเฟรมเรตสูงสุด · เงา/หญ้า/FXAA ต่ำสุด สำหรับเข้าเมืองใหญ่"
+                                               FontSize="11" Foreground="#989FB5" TextWrapping="Wrap" Margin="0,3,0,10" MinHeight="34"/>
+                                    <Button Content="ใช้ FPS Max" Style="{StaticResource PrimaryAmberButton}"
+                                            Padding="12,7" FontSize="11.5" Tag="fpsmax" Click="BtnGfxPreset_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border ctrl:HoverFx.Mode="chip" Background="#12141C" BorderBrush="#262938" BorderThickness="1"
+                                    CornerRadius="12" Padding="14,12" Margin="4,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="Balanced" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="ลื่น + ภาพสวยกำลังดี · เหมาะกับเล่นทั่วไปและเมือง RP"
+                                               FontSize="11" Foreground="#989FB5" TextWrapping="Wrap" Margin="0,3,0,10" MinHeight="34"/>
+                                    <Button Content="ใช้ Balanced" Style="{StaticResource DarkGlassButton}"
+                                            Padding="12,7" FontSize="11.5" Tag="balanced" Click="BtnGfxPreset_Click"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border ctrl:HoverFx.Mode="chip" Background="#12141C" BorderBrush="#262938" BorderThickness="1"
+                                    CornerRadius="12" Padding="14,12" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Sharp RP" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock Text="ภาพคมชัดสีสด Texture สูง ปิด Motion Blur"
+                                               FontSize="11" Foreground="#989FB5" TextWrapping="Wrap" Margin="0,3,0,10" MinHeight="34"/>
+                                    <Button Content="ใช้ Sharp RP" Style="{StaticResource DarkGlassButton}"
+                                            Padding="12,7" FontSize="11.5" Tag="sharprp" Click="BtnGfxPreset_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <TextBlock x:Name="TxtGfxFeedback" Text="สำรองไฟล์ gta5_settings.xml เดิมอัตโนมัติก่อนเปลี่ยนทุกครั้ง"
+                                   FontSize="11" Foreground="{DynamicResource AmberLightBrush}" Margin="2,2,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- ===================== TAB 3: SERVER PING CHECKER ===================== -->
+            <StackPanel x:Name="PanelServerPing" Visibility="Collapsed">
+                <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                        CornerRadius="14" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="ADD SERVER / HOST" FontSize="11" FontWeight="Bold"
+                                   Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock Text="เพิ่ม IP เซิร์ฟเวอร์ FiveM หรือเกมที่เล่นประจำเพื่อเช็ก Ping / Jitter / Packet Loss ก่อนเข้าเล่น"
+                                   FontSize="11.5" Foreground="#989FB5" Margin="0,2,0,10"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1.2*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="#151722" BorderBrush="#2C3042" BorderThickness="1"
+                                    CornerRadius="9" Height="36" Padding="10,0" Margin="0,0,8,0">
+                                <TextBox x:Name="TxtSrvName" Background="Transparent" BorderThickness="0"
+                                         Foreground="#FFFFFF" CaretBrush="{DynamicResource AmberBrush}" FontSize="12"
+                                         VerticalContentAlignment="Center" ToolTip="ชื่อเซิร์ฟ เช่น My RP Server"/>
+                            </Border>
+
+                            <Border Grid.Column="1" Background="#151722" BorderBrush="#2C3042" BorderThickness="1"
+                                    CornerRadius="9" Height="36" Padding="10,0" Margin="0,0,8,0">
+                                <TextBox x:Name="TxtSrvAddr" Background="Transparent" BorderThickness="0"
+                                         Foreground="#FFFFFF" CaretBrush="{DynamicResource AmberBrush}" FontSize="12"
+                                         FontFamily="{StaticResource MonoFont}" VerticalContentAlignment="Center"
+                                         ToolTip="IP หรือ Domain เช่น 1.1.1.1 หรือ 103.xx.xx.xx:30120"/>
+                            </Border>
+
+                            <Button Grid.Column="2" Content="+ เพิ่มเซิร์ฟ" Style="{StaticResource DarkGlassButton}"
+                                    Height="36" Padding="14,0" Margin="0,0,8,0" Click="BtnAddServer_Click"/>
+
+                            <Button x:Name="BtnPingAll" Grid.Column="3" Content="Ping All" Style="{StaticResource PrimaryAmberButton}"
+                                    Height="36" Padding="18,0" Click="BtnPingAll_Click"/>
+                        </Grid>
+
+                        <TextBlock x:Name="TxtPingHint" Text="ช่องซ้าย: ชื่อเซิร์ฟ · ช่องขวา: IP / Domain (รองรับพอร์ต :30120)"
+                                   FontSize="10.5" Foreground="#7A8096" Margin="2,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Server List -->
+                <ItemsControl x:Name="ServerList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border ctrl:HoverFx.Mode="row" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                                    CornerRadius="12" Padding="15,11" Margin="0,0,0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding Address}" FontSize="11" Foreground="#8E96B0"
+                                                   FontFamily="{StaticResource MonoFont}" Margin="0,1,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#171923" BorderBrush="#2C3042" BorderThickness="1"
+                                            CornerRadius="8" Padding="11,4" Margin="12,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold"
+                                                   Foreground="{Binding QualityColorHex}" FontFamily="{StaticResource MonoFont}"/>
+                                    </Border>
+                                    <Button Grid.Column="2" Content="Ping" Style="{StaticResource DarkGlassButton}"
+                                            Padding="12,5" FontSize="11" Margin="0,0,6,0"
+                                            Tag="{Binding}" Click="BtnPingOne_Click"/>
+                                    <Button Grid.Column="3" Content="✕" Style="{StaticResource DarkGlassButton}"
+                                            Padding="9,5" FontSize="11" Foreground="#F87171"
+                                            Tag="{Binding}" Click="BtnRemoveServer_Click"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

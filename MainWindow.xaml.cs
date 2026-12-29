@@ -108,7 +108,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.4 initialized");
+        _logView.Add("KingPaswel v2.5 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -156,7 +156,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.4 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.5 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -266,8 +266,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.5.0", "2.4.0") && !UpdateService.IsNewerVersion("v2.3.1", "2.4.0") && !UpdateService.IsNewerVersion("2.4.0", "2.4.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.5.0 > 2.4.0, v2.3.1 <= 2.4.0");
+        bool semverOk = UpdateService.IsNewerVersion("v2.6.0", "2.5.0") && !UpdateService.IsNewerVersion("v2.4.2", "2.5.0") && !UpdateService.IsNewerVersion("2.5.0", "2.5.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.6.0 > 2.5.0, v2.4.2 <= 2.5.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -344,6 +344,33 @@ public partial class MainWindow : Window
         Check("FiveM Manager [Process Match & Core Grid]", fivemMatchOk && maskOk,
             $"Cores={_fivemService.CoreCount}, NoCore0=0x{maskNo0:X}, Even=0x{maskEven:X}, Running={_fivemView.DetectedProcessCount}");
 
+        // 19. Verify FiveM Cache Cleaner categories (4), Graphics Preset XML backup/restore (temp file), Server Ping
+        var fmx = new FiveMExtrasService();
+        Check("FiveM Cache Cleaner [4 Categories]", _fivemView.CacheCategoryCount == 4, $"Installed={fmx.IsFiveMInstalled}");
+
+        string tmpXml = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "kp_test_gta5_settings.xml");
+        try
+        {
+            File.WriteAllText(tmpXml, "<Settings><graphics><ShadowQuality value=\"3\"/></graphics></Settings>");
+            var (apOk, _) = fmx.ApplyGraphicsPreset(FiveMExtrasService.GraphicsPresets[0], tmpXml);
+            string patched = File.ReadAllText(tmpXml);
+            var (rsOk, _) = fmx.RestoreGraphicsBackup(tmpXml);
+            string restored = File.ReadAllText(tmpXml);
+            Check("FiveM Graphics Preset [Patch & Backup]", apOk && rsOk && patched.Contains("value=\"0\"") && restored.Contains("value=\"3\""),
+                "FPS Max patched ShadowQuality=0, restored=3");
+        }
+        finally
+        {
+            try { if (File.Exists(tmpXml)) File.Delete(tmpXml); } catch { }
+            try { if (File.Exists(tmpXml + ".kingpaswel.bak")) File.Delete(tmpXml + ".kingpaswel.bak"); } catch { }
+        }
+
+        string extracted = FiveMExtrasService.ExtractHost("http://103.10.20.30:30120/players");
+        var testEntry = new ServerPingEntry { Name = "Ref", Address = "1.1.1.1" };
+        await fmx.PingServerAsync(testEntry, 2);
+        Check("FiveM Server Ping [Parse & Ping]", extracted == "103.10.20.30" && testEntry.StatusText.Contains("ms"),
+            $"Parsed={extracted} | 1.1.1.1 -> {testEntry.StatusText}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -370,22 +397,23 @@ public partial class MainWindow : Window
             });
         }
 
-        // Capture Thai font comparison on AMD page (Chakra Petch)
-        string origFont = AppSettingsService.CurrentFont.Id;
-        Dispatcher.Invoke(() => AppSettingsService.ApplyFont("chakra", save: false, raiseEvent: true));
-        Navigate("amd");
-        await Task.Delay(320);
-        Dispatcher.Invoke(() =>
+        // Capture all 3 FiveM Manager tabs
+        Navigate("fivem");
+        foreach (var (tabIdx, fname) in new[] { (0, "fivem_affinity.png"), (1, "fivem_cache.png"), (2, "fivem_ping.png") })
         {
-            UpdateLayout();
-            var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(this);
-            var enc = new PngBitmapEncoder();
-            enc.Frames.Add(BitmapFrame.Create(rtb));
-            using var fs = File.Create(System.IO.Path.Combine(outDir, "font_chakra_amd.png"));
-            enc.Save(fs);
-        });
-        Dispatcher.Invoke(() => AppSettingsService.ApplyFont(origFont, save: false, raiseEvent: true));
+            Dispatcher.Invoke(() => _fivemView.SwitchTab(tabIdx));
+            await Task.Delay(350);
+            Dispatcher.Invoke(() =>
+            {
+                UpdateLayout();
+                var rtb = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(this);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using var fs = File.Create(System.IO.Path.Combine(outDir, fname));
+                enc.Save(fs);
+            });
+        }
     }
 
     private void TickTelemetry()
@@ -465,7 +493,7 @@ public partial class MainWindow : Window
         AddNavButton("windows", "Windows", "M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z");
 
         AddNavHeader("UTILITIES");
-        AddNavButton("fivem", "FiveM Affinity", "M6 11h4M8 9v4M15 10h.01M17 12h.01M5 7h14a4 4 0 014 4v3a3 3 0 01-5.12 2.12L15 14H9l-2.88 2.12A3 3 0 011 14v-3a4 4 0 014-4z");
+        AddNavButton("fivem", "FiveM Manager", "M6 11h4M8 9v4M15 10h.01M17 12h.01M5 7h14a4 4 0 014 4v3a3 3 0 01-5.12 2.12L15 14H9l-2.88 2.12A3 3 0 011 14v-3a4 4 0 014-4z");
         AddNavButton("startup", AppSettingsService.T("Startup & Services", "Startup & Services"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
         AddNavButton("cleanup", AppSettingsService.T("Cleanup", "Cleanup"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
         AddNavButton("settings", AppSettingsService.T("Settings", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");

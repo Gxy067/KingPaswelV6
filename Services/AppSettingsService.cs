@@ -8,6 +8,12 @@ namespace KingPaswel.Services;
 public record AccentTheme(string Id, string NameTh, string NameEn, Color Main, Color Light, Color Dark, Color CardTint, Color BorderTint);
 public record ThaiFontPreset(string Id, string Label, string FamilySpec, string DisplaySpec);
 
+public class SavedGameServer
+{
+    public string Name { get; set; } = "";
+    public string Address { get; set; } = "";
+}
+
 public class AppSettingsData
 {
     public string ThemeId { get; set; } = "amber";
@@ -18,6 +24,11 @@ public class AppSettingsData
     public long FiveMAffinityMask { get; set; } = 0; // 0 = All cores
     public bool FiveMAutoApply { get; set; } = false;
     public bool FiveMIncludeSubProcs { get; set; } = false;
+    public List<SavedGameServer> SavedServers { get; set; } = new()
+    {
+        new() { Name = "Cloudflare DNS (Ref)", Address = "1.1.1.1" },
+        new() { Name = "Google DNS (Ref)", Address = "8.8.8.8" }
+    };
 }
 
 public class PresetFile

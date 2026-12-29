@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -8,17 +9,23 @@ namespace KingPaswel.Views;
 public partial class FiveMManagerView : UserControl
 {
     private readonly FiveMManagerService _svc;
+    private readonly FiveMExtrasService _extras = new();
     private readonly List<Button> _prioButtons = new();
     private readonly List<(int coreIdx, Button btn)> _coreButtons = new();
+    private readonly ObservableCollection<FiveMCacheItem> _cacheItems = new();
+    private readonly ObservableCollection<ServerPingEntry> _servers = new();
 
     private string _selectedPriority;
     private long _selectedMask;
     private int _lastDetectedCount;
+    private int _activeTab; // 0 = Affinity, 1 = Cache & Graphics, 2 = Server Ping
 
     public event Action<string>? LogMessage;
 
     public int CoreButtonCount => _coreButtons.Count;
     public int DetectedProcessCount => _lastDetectedCount;
+    public int CacheCategoryCount => _cacheItems.Count;
+    public int ServerEntryCount => _servers.Count;
     public string SelectedPriority => _selectedPriority;
     public long SelectedAffinityMask => _selectedMask;
 
@@ -33,17 +40,51 @@ public partial class FiveMManagerView : UserControl
         TglAutoApply.IsChecked = cfg.FiveMAutoApply;
         ChkIncludeSub.IsChecked = cfg.FiveMIncludeSubProcs;
 
+        // Init Cache items
+        foreach (var ci in _extras.CreateCacheItems()) _cacheItems.Add(ci);
+        CacheList.ItemsSource = _cacheItems;
+        TxtCachePath.Text = _extras.IsFiveMInstalled
+            ? _extras.FiveMDataPath
+            : $"{_extras.FiveMDataPath}  (ยังไม่พบการติดตั้ง FiveM)";
+        TxtGfxPath.Text = _extras.HasOriginalBackup
+            ? $"{_extras.SettingsXmlPath}  (มี Backup แล้ว)"
+            : _extras.SettingsXmlPath;
+
+        // Init Saved Servers
+        foreach (var s in cfg.SavedServers)
+            _servers.Add(new ServerPingEntry { Name = s.Name, Address = s.Address });
+        ServerList.ItemsSource = _servers;
+
         BuildPriorityButtons();
         BuildCoreButtons();
         ApplyLanguage();
         RefreshAll();
     }
 
+    public void SwitchTab(int index)
+    {
+        _activeTab = index;
+        PanelAffinity.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PanelCacheGfx.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
+        PanelServerPing.Visibility = index == 2 ? Visibility.Visible : Visibility.Collapsed;
+
+        TabAffinity.Style = (Style)FindResource(index == 0 ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabCacheGfx.Style = (Style)FindResource(index == 1 ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabServerPing.Style = (Style)FindResource(index == 2 ? "PrimaryAmberButton" : "DarkGlassButton");
+
+        if (index == 1)
+            _ = _extras.ScanCachesAsync(_cacheItems);
+    }
+
     public void ApplyLanguage()
     {
-        TxtTitle.Text = AppSettingsService.T("FiveM Affinity & Priority", "FiveM Affinity & Priority");
+        TxtTitle.Text = AppSettingsService.T("FiveM Manager", "FiveM Manager");
         TxtAutoLabel.Text = AppSettingsService.T("ตั้งอัตโนมัติ", "Auto-Apply");
         BtnRefresh.Content = AppSettingsService.T("สแกน FiveM", "Scan FiveM");
+        TabAffinity.Content = AppSettingsService.T("Affinity & Priority", "Affinity & Priority");
+        TabCacheGfx.Content = AppSettingsService.T("ล้างแคช & กราฟิก", "Cache & Graphics");
+        TabServerPing.Content = AppSettingsService.T("เช็ก Ping เซิร์ฟ", "Server Ping");
+
         TxtPrioHdr.Text = AppSettingsService.T("ลำดับความสำคัญ CPU", "CPU PRIORITY");
         TxtPrioSub.Text = AppSettingsService.T("เลือกลำดับความสำคัญ CPU ให้ FiveM (แนะนำ High)", "Select CPU scheduling priority for FiveM (High recommended)");
         TxtRtWarn.Text = AppSettingsService.T("⚠ RealTime อาจทำให้เมาส์/คีย์บอร์ดกระตุก แนะนำ High แทน", "⚠ RealTime can starve mouse/keyboard input. High is recommended.");
@@ -53,6 +94,11 @@ public partial class FiveMManagerView : UserControl
         BtnApplyLive.Content = AppSettingsService.T("ใช้งานกับ FiveM ทันที", "Apply to Running FiveM");
         BtnSaveReg.Content = AppSettingsService.T("บันทึกถาวร (Registry IFEO)", "Save Persistent Priority (IFEO)");
         BtnClearReg.Content = AppSettingsService.T("คืนค่า Priority เริ่มต้น", "Restore Default Priority");
+
+        BtnScanCache.Content = AppSettingsService.T("สแกนแคช", "Scan Cache");
+        BtnCleanCache.Content = AppSettingsService.T("ล้างแคชที่เลือก", "Clean Selected");
+        BtnRestoreGfx.Content = AppSettingsService.T("คืนค่าไฟล์เดิม (Backup)", "Restore Original");
+
         RefreshPriorityVisuals();
         RefreshCoreVisuals();
         RefreshProcessStatusText(_lastDetectedCount);
@@ -60,6 +106,7 @@ public partial class FiveMManagerView : UserControl
 
     public void RefreshTheme()
     {
+        SwitchTab(_activeTab);
         RefreshPriorityVisuals();
         RefreshCoreVisuals();
     }
@@ -85,6 +132,11 @@ public partial class FiveMManagerView : UserControl
             : AppSettingsService.T("ไม่พบ FiveM ที่กำลังเปิดอยู่", "No running FiveM process detected");
     }
 
+    private void TabAffinity_Click(object sender, RoutedEventArgs e) => SwitchTab(0);
+    private void TabCacheGfx_Click(object sender, RoutedEventArgs e) => SwitchTab(1);
+    private void TabServerPing_Click(object sender, RoutedEventArgs e) => SwitchTab(2);
+
+    // ---- Affinity & Priority ----
     private void BuildPriorityButtons()
     {
         PriorityGrid.Children.Clear();
@@ -123,8 +175,7 @@ public partial class FiveMManagerView : UserControl
             btn.Style = (Style)FindResource(active ? "PrimaryAmberButton" : "DarkGlassButton");
         }
         RealTimeWarning.Visibility = _selectedPriority.Equals("RealTime", StringComparison.OrdinalIgnoreCase)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void BuildCoreButtons()
@@ -157,7 +208,6 @@ public partial class FiveMManagerView : UserControl
         long next = _selectedMask ^ (1L << idx);
         if ((next & _svc.AllCoresMask) == 0)
         {
-            // Keep at least 1 core selected
             TxtActionFeedback.Text = AppSettingsService.T("ต้องเลือกอย่างน้อย 1 คอร์", "At least 1 CPU core must remain selected");
             return;
         }
@@ -219,11 +269,10 @@ public partial class FiveMManagerView : UserControl
     {
         var (ok, fail, msgs) = _svc.ApplyLive(_selectedPriority, _selectedMask, ChkIncludeSub.IsChecked == true);
         foreach (var m in msgs) LogMessage?.Invoke(m);
-        TxtActionFeedback.Text = msgs.FirstOrDefault() ?? "";
-        if (ok > 0)
-            TxtActionFeedback.Text = AppSettingsService.T(
-                $"ใช้งานสำเร็จ {ok} โปรเซส{(fail > 0 ? $" (ผิดพลาด {fail})" : "")}",
-                $"Applied to {ok} process(es){(fail > 0 ? $" ({fail} failed)" : "")}");
+        TxtActionFeedback.Text = ok > 0
+            ? AppSettingsService.T($"ใช้งานสำเร็จ {ok} โปรเซส{(fail > 0 ? $" (ผิดพลาด {fail})" : "")}",
+                                   $"Applied to {ok} process(es){(fail > 0 ? $" ({fail} failed)" : "")}")
+            : (msgs.FirstOrDefault() ?? "");
         RefreshAll();
     }
 
@@ -241,5 +290,113 @@ public partial class FiveMManagerView : UserControl
         TxtActionFeedback.Text = msg;
         LogMessage?.Invoke(msg);
         RefreshAll();
+    }
+
+    // ---- Cache & Graphics ----
+    private async void BtnScanCache_Click(object sender, RoutedEventArgs e)
+    {
+        BtnScanCache.IsEnabled = false;
+        BtnCleanCache.IsEnabled = false;
+        TxtCacheFeedback.Text = "กำลังสแกนแคช FiveM...";
+        await _extras.ScanCachesAsync(_cacheItems);
+        long total = _cacheItems.Sum(i => i.SizeBytes);
+        TxtCacheFeedback.Text = _extras.IsFiveMInstalled
+            ? $"สแกนเสร็จแล้ว · พบแคชทั้งหมด {Models.CleanupItem.FormatBytes(total)}"
+            : "ไม่พบโฟลเดอร์ FiveM บนเครื่องนี้ (%LOCALAPPDATA%\\FiveM\\FiveM.app\\data)";
+        LogMessage?.Invoke($"FiveM Cache Scan: {Models.CleanupItem.FormatBytes(total)}");
+        BtnScanCache.IsEnabled = true;
+        BtnCleanCache.IsEnabled = true;
+    }
+
+    private async void BtnCleanCache_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_cacheItems.Any(i => i.IsEnabled))
+        {
+            TxtCacheFeedback.Text = "กรุณาเลือกอย่างน้อย 1 หมวดก่อนกดล้าง";
+            return;
+        }
+        BtnScanCache.IsEnabled = false;
+        BtnCleanCache.IsEnabled = false;
+        TxtCacheFeedback.Text = "กำลังล้างแคช FiveM...";
+        var (freed, skipped) = await _extras.CleanCachesAsync(_cacheItems);
+        await _extras.ScanCachesAsync(_cacheItems);
+        string msg = $"ล้างแคช FiveM เสร็จแล้ว · ได้พื้นที่คืน {Models.CleanupItem.FormatBytes(freed)}{(skipped > 0 ? $" (ข้ามไฟล์ที่ใช้อยู่ {skipped})" : "")}";
+        TxtCacheFeedback.Text = msg;
+        LogMessage?.Invoke(msg);
+        BtnScanCache.IsEnabled = true;
+        BtnCleanCache.IsEnabled = true;
+    }
+
+    private void BtnGfxPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string id) return;
+        var preset = FiveMExtrasService.GraphicsPresets.FirstOrDefault(p => p.Id == id);
+        if (preset == null) return;
+        var (_, msg) = _extras.ApplyGraphicsPreset(preset);
+        TxtGfxFeedback.Text = msg;
+        TxtGfxPath.Text = _extras.HasOriginalBackup
+            ? $"{_extras.SettingsXmlPath}  (มี Backup แล้ว)"
+            : _extras.SettingsXmlPath;
+        LogMessage?.Invoke(msg);
+    }
+
+    private void BtnRestoreGfx_Click(object sender, RoutedEventArgs e)
+    {
+        var (_, msg) = _extras.RestoreGraphicsBackup();
+        TxtGfxFeedback.Text = msg;
+        LogMessage?.Invoke(msg);
+    }
+
+    // ---- Server Ping Checker ----
+    private void PersistServers()
+    {
+        AppSettingsService.Current.SavedServers = _servers
+            .Select(s => new SavedGameServer { Name = s.Name, Address = s.Address })
+            .ToList();
+        AppSettingsService.Save();
+    }
+
+    private void BtnAddServer_Click(object sender, RoutedEventArgs e)
+    {
+        string addr = TxtSrvAddr.Text.Trim();
+        if (string.IsNullOrWhiteSpace(addr))
+        {
+            TxtPingHint.Text = "กรุณากรอก IP หรือ Domain เซิร์ฟเวอร์";
+            return;
+        }
+        string name = string.IsNullOrWhiteSpace(TxtSrvName.Text) ? addr : TxtSrvName.Text.Trim();
+        var entry = new ServerPingEntry { Name = name, Address = addr };
+        _servers.Add(entry);
+        PersistServers();
+        TxtSrvName.Text = "";
+        TxtSrvAddr.Text = "";
+        TxtPingHint.Text = $"เพิ่มเซิร์ฟเวอร์ [{name}] แล้ว";
+        LogMessage?.Invoke($"เพิ่มเซิร์ฟเวอร์สำหรับเช็ก Ping: {name} ({addr})");
+    }
+
+    private void BtnRemoveServer_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is ServerPingEntry entry)
+        {
+            _servers.Remove(entry);
+            PersistServers();
+        }
+    }
+
+    private async void BtnPingOne_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is ServerPingEntry entry)
+        {
+            await _extras.PingServerAsync(entry);
+            LogMessage?.Invoke($"Server Ping [{entry.Name}]: {entry.StatusText}");
+        }
+    }
+
+    private async void BtnPingAll_Click(object sender, RoutedEventArgs e)
+    {
+        BtnPingAll.IsEnabled = false;
+        await Task.WhenAll(_servers.Select(s => _extras.PingServerAsync(s)));
+        BtnPingAll.IsEnabled = true;
+        LogMessage?.Invoke($"เช็ก Ping ครบ {_servers.Count} เซิร์ฟเวอร์แล้ว");
     }
 }

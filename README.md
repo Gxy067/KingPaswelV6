@@ -1,4 +1,4 @@
-# KingPaswel v2.4.2
+# KingPaswel v2.5.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -32,7 +32,10 @@
 - **RESTART / RISKY Badges** — ป้ายเตือนเล็ก ๆ บนการ์ดที่ต้องรีสตาร์ตเครื่องหรือมีผลต่อความปลอดภัย
 - **Export / Import Preset (`.json`)** — ส่งออกและนำเข้าชุดการตั้งค่าของตัวเองเพื่อเก็บสำรองหรือแชร์ให้เพื่อน
 - **Theme Accent Picker & TH/EN** — เลือกสีธีมสด ๆ ได้ 4 สี (`Amber Gold`, `AMD Red`, `NVIDIA Green`, `Cyber Blue`) พร้อมสลับภาษาไทย/อังกฤษได้ทันที
-- **FiveM Affinity & Priority Manager** — จัดการคอร์ CPU (`All Cores`, `No Core 0`, `Physical / Even`, `Odd Threads`, `First/Last Half` หรือคลิกทีละคอร์), เลือก Priority (`Idle` → `High` / `RealTime`), ตั้ง `Auto-Apply` เมื่อเปิดเกม และบันทึก `IFEO PerfOptions` ถาวรใน Registry
+- **FiveM Manager (ครบ 3 แท็บ)**
+  - **Affinity & Priority** — จัดการคอร์ CPU (`All Cores`, `No Core 0`, `Physical / Even`, `Odd Threads`, `First/Last Half` หรือคลิกทีละคอร์), เลือก Priority (`Idle` → `High` / `RealTime`), ตั้ง `Auto-Apply` และบันทึก `IFEO PerfOptions` ถาวร
+  - **Cache & Graphics** — ล้าง `cache` (ข้าม `data\cache\game` อัตโนมัติ), `server-cache`, `server-cache-priv`, `nui-storage` แบบแยกหมวด + สลับพรีเซ็ตกราฟิก `gta5_settings.xml` (`FPS Max` / `Balanced` / `Sharp RP`) พร้อมสำรองและคืนค่าไฟล์เดิม
+  - **Server Ping Checker** — บันทึก IP เซิร์ฟที่เล่นประจำไว้เช็ก `Ping` / `Jitter` / `Loss%` ก่อนเข้าเมือง
 - **Custom Embedded Typography & Thai Font Picker** — ตั้งฟอนต์ **`Prompt`** เป็นค่าเริ่มต้น พร้อมสลับฟอนต์ไทยได้สด ๆ 4 แบบในหน้า `Settings` (`Prompt`, `Chakra Petch`, `Mitr`, `IBM Plex Sans Thai`) คู่กับ `JetBrains Mono` สำหรับตัวเลข Telemetry
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
