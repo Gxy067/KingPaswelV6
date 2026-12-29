@@ -19,7 +19,7 @@ public partial class CleanupView : UserControl
     private readonly ObservableCollection<SystemRestorePointItem> _restorePoints = new();
     private bool _scannedOnce;
     private bool _backupLoadedOnce;
-    private string _activeTab = "cleanup"; // cleanup | backup | bench
+    private string _activeTab = "cleanup"; // cleanup | disk | debloat | backup | bench
 
     public event Action<string>? LogMessage;
     public event Action? BackupsChanged;
@@ -29,6 +29,10 @@ public partial class CleanupView : UserControl
     public int BackupRecordCount => _backupRecords.Count;
     public int SnapshotCount => _snapshots.Count;
     public int RestorePointCount => _restorePoints.Count;
+    public int DiskDriveCount => PanelDisk.DriveCount;
+    public Task ScanDebloaterForTestAsync() => PanelDebloat.ScanAsync();
+    public int DebloaterAppCount => PanelDebloat.AppCount;
+    public int DebloaterInstalledCount => PanelDebloat.InstalledCount;
 
     public CleanupView(CleanupService cleanup, StandbyMemoryService standby, BackupManagerService backupMgr, BenchmarkService bench)
     {
@@ -43,6 +47,9 @@ public partial class CleanupView : UserControl
         SnapshotList.ItemsSource = _snapshots;
         RestorePointList.ItemsSource = _restorePoints;
 
+        PanelDisk.LogMessage += msg => LogMessage?.Invoke(msg);
+        PanelDebloat.LogMessage += msg => LogMessage?.Invoke(msg);
+
         TglAutoPurge.IsChecked = AppSettingsService.Current.StandbyAutoPurge;
         RefreshThresholdVisuals();
         RefreshPauseStates();
@@ -54,17 +61,23 @@ public partial class CleanupView : UserControl
     {
         _activeTab = tabId;
         bool isCleanup = tabId == "cleanup";
+        bool isDisk = tabId == "disk";
+        bool isDebloat = tabId == "debloat";
         bool isBackup = tabId == "backup";
         bool isBench = tabId == "bench";
 
         PanelCleanup.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
         CleanupActionBar.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
+        PanelDisk.Visibility = isDisk ? Visibility.Visible : Visibility.Collapsed;
+        PanelDebloat.Visibility = isDebloat ? Visibility.Visible : Visibility.Collapsed;
         PanelBackup.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
         BackupActionBar.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
         PanelBench.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
         BenchActionBar.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
 
         TabBtnCleanup.Style = (Style)FindResource(isCleanup ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnDisk.Style = (Style)FindResource(isDisk ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnDebloat.Style = (Style)FindResource(isDebloat ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBench.Style = (Style)FindResource(isBench ? "PrimaryAmberButton" : "DarkGlassButton");
 
@@ -81,6 +94,10 @@ public partial class CleanupView : UserControl
         {
             RefreshBenchmarkUI();
         }
+        else if (isDebloat)
+        {
+            PanelDebloat.EnsureLoaded();
+        }
     }
 
     public void RefreshPauseStates()
@@ -96,7 +113,10 @@ public partial class CleanupView : UserControl
     public void RefreshTheme()
     {
         RefreshThresholdVisuals();
+        PanelDisk.RefreshTheme();
         TabBtnCleanup.Style = (Style)FindResource(_activeTab == "cleanup" ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnDisk.Style = (Style)FindResource(_activeTab == "disk" ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnDebloat.Style = (Style)FindResource(_activeTab == "debloat" ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBackup.Style = (Style)FindResource(_activeTab == "backup" ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBench.Style = (Style)FindResource(_activeTab == "bench" ? "PrimaryAmberButton" : "DarkGlassButton");
     }

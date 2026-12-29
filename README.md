@@ -1,4 +1,4 @@
-# KingPaswel v2.9.0
+# KingPaswel v3.0.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -46,6 +46,9 @@
 - **CPU / GPU Temperature & Throttle Monitor** — แสดงอุณหภูมิจริง (`°C`), คล็อกจริง (PDH `% Processor Performance`) และป้ายแจ้งเตือน `TEMP OK` / `WARM` / `HOT` / `⚠ THROTTLE` บนหน้า `Dashboard`
 - **Before / After Quick Benchmark** — แท็บที่ 3 ในหน้า `Cleanup & Backup` (และปุ่ม `BENCH` บน Dashboard) กดวัด `RAM ว่าง`, `Timer Jitter`, `DNS Ping (1.1.1.1)` และจำนวนโปรเซสเบื้องหลัง เก็บเทียบก่อนและหลังปรับทวีคชัดเจน
 - **Smart Diagnose & Health Score (0–100) + Fix All** — ปุ่ม `DIAGNOSE` บน Dashboard วิเคราะห์ทั้งเครื่อง 9 มิติ (`Power Plan`, `Timer`, `RAM/Standby`, `พื้นที่ C:`, `อุณหภูมิ/Throttle`, `IRQ บน Core 0`, `DNS Race`, `Startup Apps`, `Restore Points`) เรียงตามตัวการที่กระทบมากที่สุด พร้อมปุ่ม `Fix All Recommended`
+- **Disk Space Analyzer (Large Files & Folders)** — แท็บ `Disk Analyzer` ในหน้า `Cleanup & Maintenance` สแกนหาโฟลเดอร์และไฟล์ขนาดใหญ่ `>= 50 MB` บนไดรฟ์ `C:` หรือไดรฟ์อื่น พร้อมปุ่มเปิดใน Explorer และลบลงถังขยะอย่างปลอดภัย (ล็อกโฟลเดอร์ระบบสำคัญอัตโนมัติ)
+- **Windows Bloatware (UWP) Debloater** — แท็บ `Debloater (UWP)` ในหน้า `Cleanup & Maintenance` สแกนแอพติดเครื่องที่ไม่จำเป็น (Cortana, Bing News, Weather, Clipchamp, Solitaire, Xbox Game Bar ฯลฯ) พร้อมสวิตช์ถอน/ติดตั้งกลับ และปุ่ม `ถอนตัวแนะนำ (Safe)`
+- **Forced Admin & Always-On System Tray** — บังคับเปิดด้วยสิทธิ์ **Administrator** (`requireAdministrator` ใน `app.manifest`), แสดงไอคอนมงกุฎ KingPaswel ใน System Tray ตลอดเวลา, กด `X` ย่อลงทำงานเบื้องหลังได้ทันที (ปิดเปิดได้ใน `Settings`), และป้องกันเปิดโปรแกรมซ้อนด้วย Single-Instance Guard
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

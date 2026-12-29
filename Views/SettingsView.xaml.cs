@@ -44,6 +44,7 @@ public partial class SettingsView : UserControl
 
         // Glass & Background controls
         TglGlassMode.IsChecked = cur.GlassModeEnabled;
+        TglKeepInTray.IsChecked = cur.KeepRunningInTray;
         string bs = cur.GlassBlurStyle ?? "blur";
         BtnBlurNone.Style = (Style)FindResource(bs == "none" ? "PrimaryAmberButton" : "DarkGlassButton");
         BtnBlurGlass.Style = (Style)FindResource(bs == "blur" ? "PrimaryAmberButton" : "DarkGlassButton");
@@ -88,6 +89,10 @@ public partial class SettingsView : UserControl
         TxtFontSub.Text = AppSettingsService.T("เลือกฟอนต์ไทยที่ชอบ — เปลี่ยนสดทันทีทั้งโปรแกรมโดยไม่ต้องรีสตาร์ต", "Pick your preferred Thai font — switches live across the app");
         TxtLangHdr.Text = AppSettingsService.T("ภาษา (Language)", "Language");
         TxtLangSub.Text = AppSettingsService.T("สลับภาษาเมนูและปุ่มควบคุมระหว่างไทยและอังกฤษ", "Switch UI menus and button labels between Thai and English");
+        TxtBgRunHdr.Text = AppSettingsService.T("ทำงานเบื้องหลัง & บังคับ Run as Administrator", "Background Tray & Forced Admin");
+        TxtBgRunSub.Text = AppSettingsService.T(
+            "แสดงไอคอน KingPaswel ใน System Tray ตลอดเวลา และย่อลงเบื้องหลังเมื่อกดปิด (X) · คลิกขวาที่ไอคอนเพื่อ Exit",
+            "Keep KingPaswel icon in System Tray and minimize to background on close (X) · Right-click tray icon to Exit");
         TxtPresetHdr.Text = AppSettingsService.T("ส่งออก / นำเข้าพรีเซ็ต (.json)", "Export / Import Preset (.json)");
         TxtPresetSub.Text = AppSettingsService.T("บันทึกชุดการตั้งค่าทั้งหมดของคุณเก็บไว้ หรือนำเข้าไฟล์ .json เพื่อแชร์กับเพื่อนได้ทันที", "Save all active tweak selections as JSON or import a shared preset");
         BtnExport.Content = AppSettingsService.T("Export Preset (.json)", "Export Preset (.json)");
@@ -202,6 +207,17 @@ public partial class SettingsView : UserControl
         AppSettingsService.ClearCustomBackground();
         RefreshSelectionVisuals();
         LogMessage?.Invoke("ล้างภาพพื้นหลังแล้ว (กลับใช้สีธีมเริ่มต้น)");
+    }
+
+    private void TglKeepInTray_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        bool on = TglKeepInTray.IsChecked == true;
+        AppSettingsService.Current.KeepRunningInTray = on;
+        AppSettingsService.Save();
+        LogMessage?.Invoke(on
+            ? "เปิดโหมดทำงานเบื้องหลังใน System Tray เมื่อกดปิด (X)"
+            : "ปิดโหมดย่อลง Tray (กด X จะปิดโปรแกรมทันที)");
     }
 
     private void BtnExport_Click(object sender, RoutedEventArgs e) => ExportRequested?.Invoke();

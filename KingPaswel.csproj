@@ -11,8 +11,9 @@
     <AssemblyName>KingPaswel</AssemblyName>
     <RootNamespace>KingPaswel</RootNamespace>
     <ApplicationIcon>Assets\kingpaswel.ico</ApplicationIcon>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.9.0</Version>
+    <ApplicationManifest Condition="'$(UseTestManifest)' != 'true'">app.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(UseTestManifest)' == 'true'">app.test.manifest</ApplicationManifest>
+    <Version>3.0.0</Version>
     <Product>KingPaswel</Product>
   </PropertyGroup>
 

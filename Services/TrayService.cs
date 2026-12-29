@@ -55,7 +55,7 @@ public sealed class TrayService : IDisposable
         _gameBoostItem = new WinForms.ToolStripMenuItem("Auto Game Booster") { CheckOnClick = true, Checked = true, ForeColor = Color.White };
         _gameBoostItem.Click += (_, _) => GameBoosterToggled?.Invoke(_gameBoostItem.Checked);
 
-        var exitItem = new WinForms.ToolStripMenuItem("Exit") { ForeColor = Color.FromArgb(248, 113, 113) };
+        var exitItem = new WinForms.ToolStripMenuItem("Exit KingPaswel") { ForeColor = Color.FromArgb(248, 113, 113) };
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
         menu.Items.Add(openItem);
@@ -69,7 +69,7 @@ public sealed class TrayService : IDisposable
         _icon = new WinForms.NotifyIcon
         {
             Icon = appIcon,
-            Text = "KingPaswel v2.2",
+            Text = "KingPaswel v3.0 · Background Ready",
             ContextMenuStrip = menu,
             Visible = false
         };
@@ -97,7 +97,7 @@ public sealed class TrayService : IDisposable
         if (_disposed) return;
         _timerItem.Checked = timerActive;
         _gameBoostItem.Checked = gameBoosterOn;
-        _icon.Text = timerActive ? "KingPaswel v2.2 · Timer 0.5ms ON" : "KingPaswel v2.2";
+        _icon.Text = timerActive ? "KingPaswel v3.0 · Timer 0.5ms ON" : "KingPaswel v3.0 · Background Ready";
     }
 
     public void Dispose()

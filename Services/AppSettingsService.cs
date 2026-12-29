@@ -26,6 +26,7 @@ public class AppSettingsData
     public bool FiveMIncludeSubProcs { get; set; } = false;
     public bool StandbyAutoPurge { get; set; } = false;
     public int StandbyThresholdMb { get; set; } = 2048;
+    public bool KeepRunningInTray { get; set; } = true;
     // Glass Mode & Custom Background (v2.7.0)
     public bool GlassModeEnabled { get; set; } = false;
     public double WindowOpacity { get; set; } = 0.94;

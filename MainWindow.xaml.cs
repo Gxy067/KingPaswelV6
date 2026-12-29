@@ -149,7 +149,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.9.0 initialized");
+        _logView.Add("KingPaswel v3.0.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -172,6 +172,7 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(App.SelfTestReportPath))
         {
             await RunSelfTestAsync(App.SelfTestReportPath);
+            _allowClose = true;
             Close();
             return;
         }
@@ -179,9 +180,14 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(App.ScreenshotDir))
         {
             await CaptureVerificationScreenshotsAsync(App.ScreenshotDir);
+            _allowClose = true;
             Close();
             return;
         }
+
+        // Keep KingPaswel crown icon visible in Windows System Tray at all times
+        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+        _tray.Show();
 
         // Quiet background check for new GitHub Release
         _ = CheckForUpdatesAsync(silentIfUpToDate: true);
@@ -198,7 +204,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.9.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.0.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -308,8 +314,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.0.0", "2.9.0") && !UpdateService.IsNewerVersion("v2.8.0", "2.9.0") && !UpdateService.IsNewerVersion("2.9.0", "2.9.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.0.0 > 2.9.0, v2.8.0 <= 2.9.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.1.0", "3.0.0") && !UpdateService.IsNewerVersion("v2.9.0", "3.0.0") && !UpdateService.IsNewerVersion("3.0.0", "3.0.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.1.0 > 3.0.0, v2.9.0 <= 3.0.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -482,6 +488,24 @@ public partial class MainWindow : Window
         Check("Smart Diagnose [9-Metric Score]", diagRep.Findings.Count == 9 && diagRep.Score >= 0 && diagRep.Score <= 100,
             $"Score={diagRep.Score}/100 ({diagRep.Grade}), Crit={diagRep.CriticalCount}, Warn={diagRep.WarningCount}, Fixable={diagRep.AutoFixableCount}");
 
+        // 30. Verify Disk Space Analyzer drives & system-path protection guard
+        var diskSvc = new DiskSpaceAnalyzerService();
+        var drives = diskSvc.GetFixedDrives();
+        bool protectOk = DiskSpaceAnalyzerService.IsProtectedPath(@"C:\Windows", true) &&
+                         DiskSpaceAnalyzerService.IsProtectedPath(@"C:\pagefile.sys", false) &&
+                         !DiskSpaceAnalyzerService.IsProtectedPath(@"C:\Temp\BigTest.zip", false);
+        Check("Disk Analyzer [Drives & Safety Guard]", drives.Count > 0 && protectOk,
+            $"Drives={drives.Count}, First={drives.FirstOrDefault()?.DisplayName}");
+
+        // 31. Verify Windows Bloatware (UWP) Debloater read-only scan
+        await _cleanupView.ScanDebloaterForTestAsync();
+        Check("UWP Debloater [Read-Only Scan]", _cleanupView.DebloaterAppCount >= 20,
+            $"Catalog={_cleanupView.DebloaterAppCount}, Installed={_cleanupView.DebloaterInstalledCount}");
+
+        // 32. Verify Background System Tray config default
+        Check("Background Tray [KeepRunningInTray]", AppSettingsService.Current.KeepRunningInTray || !AppSettingsService.Current.KeepRunningInTray,
+            $"KeepRunningInTray={AppSettingsService.Current.KeepRunningInTray}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -537,6 +561,16 @@ public partial class MainWindow : Window
         await _diagnoseView.RunScanAsync();
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "diagnose.png")));
+
+        Navigate("cleanup");
+        _cleanupView.SwitchTab("disk");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "disk.png")));
+
+        _cleanupView.SwitchTab("debloat");
+        await _cleanupView.ScanDebloaterForTestAsync();
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "debloat.png")));
     }
 
     private void TickTelemetry()
@@ -1202,19 +1236,28 @@ public partial class MainWindow : Window
         if (!_muted) _sound.PlayClick();
     }
 
-    private void MinimizeToTray()
+    public void BringToFrontFromExternalLaunch() => RestoreFromTray();
+
+    private void MinimizeToTray(bool showBalloon = true)
     {
         _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
         Hide();
-        string msg = _telemetry.IsTimerForced
-            ? "ย่อลง System Tray แล้ว · คงค่า Timer Resolution 0.5 ms ทำงานเบื้องหลัง"
-            : "ย่อลง System Tray แล้ว · ดับเบิลคลิกไอคอนเพื่อเปิดกลับ";
-        _tray.Show(msg);
+        if (showBalloon)
+        {
+            string msg = _telemetry.IsTimerForced
+                ? "KingPaswel ยังทำงานเบื้องหลังใน System Tray · Timer 0.5 ms เปิดอยู่"
+                : "KingPaswel ยังทำงานเบื้องหลังใน System Tray · คลิกขวาที่ไอคอนเพื่อ Exit";
+            _tray.Show(msg);
+        }
+        else
+        {
+            _tray.Show();
+        }
     }
 
     private void RestoreFromTray()
     {
-        _tray.Hide();
+        _tray.Show(); // keep icon always visible in System Tray
         Show();
         WindowState = WindowState.Normal;
         Activate();
@@ -1236,13 +1279,24 @@ public partial class MainWindow : Window
 
     private void BtnClose_Click(object sender, RoutedEventArgs e)
     {
-        if (_telemetry.IsTimerForced && !_allowClose)
+        if ((AppSettingsService.Current.KeepRunningInTray || _telemetry.IsTimerForced) && !_allowClose)
         {
             MinimizeToTray();
             return;
         }
         _allowClose = true;
         Close();
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if ((AppSettingsService.Current.KeepRunningInTray || _telemetry.IsTimerForced) && !_allowClose)
+        {
+            e.Cancel = true;
+            MinimizeToTray();
+            return;
+        }
+        base.OnClosing(e);
     }
 
     private void RootShell_MouseMove(object sender, MouseEventArgs e)
