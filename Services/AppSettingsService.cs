@@ -16,7 +16,7 @@ public class SavedGameServer
 
 public class AppSettingsData
 {
-    public string ThemeId { get; set; } = "amber";
+    public string ThemeId { get; set; } = "mono";
     public string Language { get; set; } = "th";
     public string FontId { get; set; } = "prompt";
     public bool AutoGameBoost { get; set; } = true;
@@ -51,7 +51,7 @@ public class PresetFile
     public string App { get; set; } = "KingPaswel";
     public string Version { get; set; } = "2.3.0";
     public string CreatedAt { get; set; } = "";
-    public string ThemeId { get; set; } = "amber";
+    public string ThemeId { get; set; } = "mono";
     public string Language { get; set; } = "th";
     public List<string> EnabledTweakIds { get; set; } = new();
 }
@@ -64,7 +64,10 @@ public static class AppSettingsService
 {
     public static readonly IReadOnlyList<AccentTheme> Themes = new List<AccentTheme>
     {
-        new("amber", "ทองอำพัน (ค่าเริ่มต้น)", "Amber Gold (Default)",
+        new("mono", "ขาวดำ (Monochrome)", "Mono B&W (Default)",
+            Color.FromRgb(0xF1, 0xF5, 0xF9), Color.FromRgb(0xFF, 0xFF, 0xFF), Color.FromRgb(0x94, 0xA3, 0xB8),
+            Color.FromRgb(0x16, 0x17, 0x1C), Color.FromRgb(0x52, 0x58, 0x66)),
+        new("amber", "ทองอำพัน", "Amber Gold",
             Color.FromRgb(0xFF, 0x9F, 0x1A), Color.FromRgb(0xFF, 0xC1, 0x4D), Color.FromRgb(0xE6, 0x7E, 0x00),
             Color.FromRgb(0x22, 0x19, 0x0B), Color.FromRgb(0x76, 0x50, 0x16)),
         new("amd", "แดง AMD Radeon", "AMD Radeon Red",

@@ -20,28 +20,34 @@
                     <TextBlock x:Name="TxtThemeHdr" Text="Theme Accent Color" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
                     <TextBlock x:Name="TxtThemeSub" Text="เลือกสีธีมหลักของโปรแกรม (เปลี่ยนทันทีทั้งหน้าจอ)"
                                FontSize="12" Foreground="#989FB5" Margin="0,3,0,14"/>
-                    <UniformGrid Columns="4">
-                        <Button x:Name="BtnThemeAmber" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amber">
+                    <UniformGrid Columns="5">
+                        <Button x:Name="BtnThemeMono" Margin="0,0,8,0" Padding="10,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="mono">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="16" Height="16" Fill="#FF9F1A" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <Ellipse Width="16" Height="16" Fill="#FFFFFF" Stroke="#52525B" StrokeThickness="1.6" Margin="0,0,8,0"/>
+                                <TextBlock Text="Mono B&amp;W" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnThemeAmber" Margin="0,0,8,0" Padding="10,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amber">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="16" Height="16" Fill="#FF9F1A" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,8,0"/>
                                 <TextBlock Text="Amber Gold" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnThemeAmd" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amd">
+                        <Button x:Name="BtnThemeAmd" Margin="0,0,8,0" Padding="10,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="amd">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="16" Height="16" Fill="#EF4444" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <Ellipse Width="16" Height="16" Fill="#EF4444" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,8,0"/>
                                 <TextBlock Text="AMD Red" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnThemeNvidia" Margin="0,0,10,0" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="nvidia">
+                        <Button x:Name="BtnThemeNvidia" Margin="0,0,8,0" Padding="10,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="nvidia">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="16" Height="16" Fill="#76B900" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <Ellipse Width="16" Height="16" Fill="#76B900" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,8,0"/>
                                 <TextBlock Text="NVIDIA Green" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnThemeBlue" Padding="12,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="blue">
+                        <Button x:Name="BtnThemeBlue" Padding="10,12" Style="{StaticResource DarkGlassButton}" Click="ThemeBtn_Click" Tag="blue">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="16" Height="16" Fill="#38BDF8" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,9,0"/>
+                                <Ellipse Width="16" Height="16" Fill="#38BDF8" Stroke="#27272A" StrokeThickness="1.6" Margin="0,0,8,0"/>
                                 <TextBlock Text="Cyber Blue" FontWeight="SemiBold"/>
                             </StackPanel>
                         </Button>

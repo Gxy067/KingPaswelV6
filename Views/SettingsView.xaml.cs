@@ -29,6 +29,7 @@ public partial class SettingsView : UserControl
         var cur = AppSettingsService.Current;
 
         string themeId = AppSettingsService.CurrentTheme.Id;
+        BtnThemeMono.Style = (Style)FindResource(themeId == "mono" ? "PrimaryAmberButton" : "DarkGlassButton");
         BtnThemeAmber.Style = (Style)FindResource(themeId == "amber" ? "PrimaryAmberButton" : "DarkGlassButton");
         BtnThemeAmd.Style = (Style)FindResource(themeId == "amd" ? "PrimaryAmberButton" : "DarkGlassButton");
         BtnThemeNvidia.Style = (Style)FindResource(themeId == "nvidia" ? "PrimaryAmberButton" : "DarkGlassButton");
