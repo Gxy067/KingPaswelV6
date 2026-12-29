@@ -21,6 +21,10 @@ public class TelemetrySnapshot
     public string CpuName { get; set; } = "Unknown CPU";
     public int Threads { get; set; }
     public double ClockGhz { get; set; }
+    public int? CpuTempC { get; set; }
+    public int CpuPerfPercent { get; set; } = 100;
+    public string ThrottleState { get; set; } = "OK"; // OK | WARM | HOT | THROTTLE
+    public string ThrottleReason { get; set; } = "";
 
     public int RamPercent { get; set; }
     public double RamUsedGb { get; set; }
@@ -104,6 +108,7 @@ public class SystemTelemetryService
     private DateTime _lastSlowRefresh = DateTime.MinValue;
     private bool _timerForced;
     private readonly GpuTelemetryService _gpu = new();
+    private readonly ThermalAndPerfService _thermal = new();
 
     public string CurrentPowerPlanName => _powerPlan;
 
@@ -409,6 +414,37 @@ public class SystemTelemetryService
         snap.GpuUsedGb = gm.DedicatedUsedGb;
         snap.GpuTempC = gm.TemperatureC;
 
+        // Live CPU Temperature & Performance % / Effective Clock / Throttle detection
+        var tp = _thermal.Sample();
+        snap.CpuTempC = tp.CpuTempC;
+        snap.CpuPerfPercent = tp.CpuPerfPercent;
+        if (tp.HasPerfCounter)
+            snap.ClockGhz = Math.Round(_baseGhz * (tp.CpuPerfPercent / 100.0), 2);
+
+        int maxTemp = Math.Max(snap.CpuTempC ?? 0, snap.GpuTempC ?? 0);
+        if (maxTemp >= 92 || (snap.CpuPercent >= 80 && tp.HasPerfCounter && tp.CpuPerfPercent < 72))
+        {
+            snap.ThrottleState = "THROTTLE";
+            snap.ThrottleReason = maxTemp >= 92
+                ? $"ความร้อนสูงมาก ({maxTemp}°C) — อาจเกิด Thermal Throttle"
+                : $"CPU ทำงาน {snap.CpuPercent}% แต่คล็อกลดเหลือ {tp.CpuPerfPercent}% — Power/Thermal Throttle";
+        }
+        else if (maxTemp >= 82)
+        {
+            snap.ThrottleState = "HOT";
+            snap.ThrottleReason = $"อุณหภูมิค่อนข้างสูง ({maxTemp}°C) — แนะนำเช็กพัดลม/ซิลิโคน";
+        }
+        else if (maxTemp >= 70)
+        {
+            snap.ThrottleState = "WARM";
+            snap.ThrottleReason = $"อุ่นปกติ ({maxTemp}°C)";
+        }
+        else
+        {
+            snap.ThrottleState = "OK";
+            snap.ThrottleReason = maxTemp > 0 ? $"เย็นปกติ ({maxTemp}°C)" : "ทำงานปกติ (Perf " + tp.CpuPerfPercent + "%)";
+        }
+
         // Overall utilization includes real GPU load
         snap.TotalSystemPercent = (int)Math.Clamp(Math.Round((snap.CpuPercent * 0.42 + snap.RamPercent * 0.36 + snap.GpuPercent * 0.12 + snap.DiskPercent * 0.10) * 0.72), 0, 100);
 
@@ -430,7 +466,11 @@ public class SystemTelemetryService
         return snap;
     }
 
-    public void DisposeGpu() => _gpu.Dispose();
+    public void DisposeGpu()
+    {
+        _gpu.Dispose();
+        _thermal.Dispose();
+    }
 
     public static (string ramSpec, string gpuName) ReadRamSpeedHint()
     {

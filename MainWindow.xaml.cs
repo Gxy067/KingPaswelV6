@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly CleanupService _cleanup = new();
     private readonly StandbyMemoryService _standby = new();
     private readonly BackupManagerService _backupMgr = new();
+    private readonly BenchmarkService _bench;
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
@@ -52,7 +53,8 @@ public partial class MainWindow : Window
         AppSettingsService.ApplyTheme(AppSettingsService.Current.ThemeId, save: false, raiseEvent: false);
         AppSettingsService.ApplyFont(AppSettingsService.Current.FontId, save: false, raiseEvent: false);
         _engine = new TweakEngine(_telemetry);
-        _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr);
+        _bench = new BenchmarkService(_standby, _dns);
+        _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr, _bench);
         _fivemView = new FiveMManagerView(_fivemService);
         _pages = TweakCatalog.BuildAllPages();
 
@@ -62,6 +64,11 @@ public partial class MainWindow : Window
 
         _homeView.BoostRequested += HandleBoost;
         _homeView.TweaksRequested += () => Navigate("cpu");
+        _homeView.BenchmarkRequested += () =>
+        {
+            Navigate("cleanup");
+            _cleanupView.SwitchTab("bench");
+        };
         _homeView.LogRequested += () => Navigate("log");
         _homeView.ProfileRequested += HandleOneClickProfile;
         _homeView.AutoBoostToggled += on =>
@@ -122,7 +129,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v2.7.1 initialized");
+        _logView.Add("KingPaswel v2.8.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -171,7 +178,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v2.7.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v2.8.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -281,8 +288,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v2.8.0", "2.7.1") && !UpdateService.IsNewerVersion("v2.7.0", "2.7.1") && !UpdateService.IsNewerVersion("2.7.1", "2.7.1");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.8.0 > 2.7.1, v2.7.0 <= 2.7.1");
+        bool semverOk = UpdateService.IsNewerVersion("v2.9.0", "2.8.0") && !UpdateService.IsNewerVersion("v2.7.1", "2.8.0") && !UpdateService.IsNewerVersion("2.8.0", "2.8.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v2.9.0 > 2.8.0, v2.7.1 <= 2.8.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -433,6 +440,23 @@ public partial class MainWindow : Window
         Check("Thai Font Picker [Embedded BaseUri]", fontOk,
             $"Source={uiFf?.Source}, HasBaseUri={uiFf?.BaseUri != null}");
 
+        // 26. Verify GPU & NIC Interrupt Affinity scanner + mask conversion
+        var irqSvc = new InterruptAffinityService();
+        var irqDevs = irqSvc.ScanDevices();
+        ulong recGpu = irqSvc.GetRecommendedMask("GPU");
+        ulong roundMask = InterruptAffinityService.BytesToMask(InterruptAffinityService.MaskToBytes(recGpu));
+        Check("IRQ Affinity [PCI Scan & Bitmask]", irqDevs.Count > 0 && roundMask == recGpu,
+            $"Devices={irqDevs.Count} (GPUs={irqDevs.Count(d => d.DeviceType == "GPU")}, NICs={irqDevs.Count(d => d.DeviceType == "NIC")}), RecGPU=0x{recGpu:X}");
+
+        // 27. Verify CPU/GPU Thermal & Throttle Monitor
+        Check("Thermal & Throttle [PDH Monitor]", !string.IsNullOrEmpty(snap.ThrottleState) && snap.CpuPerfPercent >= 10,
+            $"CpuTemp={(snap.CpuTempC.HasValue ? snap.CpuTempC + "C" : "N/A")}, Perf={snap.CpuPerfPercent}%, Clock={snap.ClockGhz:0.00}GHz, State={snap.ThrottleState}");
+
+        // 28. Verify Before / After Quick Benchmark (non-persisting read)
+        var bSnap = await _bench.RunAsync(saveAsBefore: false, persist: false);
+        Check("Quick Benchmark [4 Real Metrics]", bSnap.FreeRamMb > 0 && bSnap.BackgroundProcs > 0 && bSnap.TimerAvgMs > 0,
+            $"RAM={bSnap.FreeRamMb:N0}MB, TimerJit={bSnap.TimerJitterMs:0.00}ms, Ping={bSnap.DnsPingMs:0.0}ms, Procs={bSnap.BackgroundProcs}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -473,6 +497,16 @@ public partial class MainWindow : Window
         await _cleanupView.RefreshBackupTabAsync();
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "backup.png")));
+
+        _cleanupView.SwitchTab("bench");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "bench.png")));
+
+        Navigate("startup");
+        _startupView.EnsureLoaded();
+        _startupView.SwitchTab("irq");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "irq.png")));
     }
 
     private void TickTelemetry()
@@ -1057,6 +1091,7 @@ public partial class MainWindow : Window
         _fivemView.ApplyLanguage();
         _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();
+        _startupView.SwitchTab("apps");
         _settingsView.RefreshSelectionVisuals();
         ApplyAppearance();
         Navigate(_activeNav);

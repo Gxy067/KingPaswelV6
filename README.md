@@ -1,4 +1,4 @@
-# KingPaswel v2.7.1
+# KingPaswel v2.8.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -42,6 +42,9 @@
 - **Windows Update & Microsoft Store Quick Pause** — สวิตช์พักอัปเดตชั่วคราว 7 วันและปิดอัปเดต Store อัตโนมัติตอนเล่นเกม
 - **Backup & Restore Point Manager** — แท็บที่ 2 ในหน้า `Cleanup & Backup` ดู/กู้คืน/ลบรายการใน `backup.json`, จัดการไฟล์สำเนา `backups/*.json`, ดูขนาด Shadow Storage บนไดรฟ์ C:, สร้าง/ลบ System Restore Points เก่าเพื่อคืนพื้นที่ และเปิด `rstrui.exe` ได้ทันที
 - **Glass Mode & Custom Background** — ในหน้า `Settings` เปิดโหมดโปร่งใส/เบลอพื้นหลังหน้าต่าง (`Blur` / `Acrylic` พร้อมปรับความทึบ) หรือใส่ภาพพื้นหลังส่วนตัวพร้อมปรับความชัด/ความเบลอ/โหมดขยายได้สด ๆ
+- **GPU & NIC Interrupt Affinity Tool** — แท็บที่ 3 ในหน้า `Startup, Services & IRQ` ดูและย้าย IRQ ของการ์ดจอ / การ์ดแลนออกจาก `Core 0` พร้อมสวิตช์ `MSI Mode` เพื่อลด frametime spike
+- **CPU / GPU Temperature & Throttle Monitor** — แสดงอุณหภูมิจริง (`°C`), คล็อกจริง (PDH `% Processor Performance`) และป้ายแจ้งเตือน `TEMP OK` / `WARM` / `HOT` / `⚠ THROTTLE` บนหน้า `Dashboard`
+- **Before / After Quick Benchmark** — แท็บที่ 3 ในหน้า `Cleanup & Backup` (และปุ่ม `BENCH` บน Dashboard) กดวัด `RAM ว่าง`, `Timer Jitter`, `DNS Ping (1.1.1.1)` และจำนวนโปรเซสเบื้องหลัง เก็บเทียบก่อนและหลังปรับทวีคชัดเจน
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

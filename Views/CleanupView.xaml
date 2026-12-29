@@ -23,14 +23,22 @@
                     <Button x:Name="BtnCreateRp" Content="+ สร้าง Restore Point" Style="{StaticResource PrimaryAmberButton}"
                             Height="38" Padding="16,0" Click="BtnCreateRp_Click"/>
                 </StackPanel>
+                <StackPanel x:Name="BenchActionBar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button x:Name="BtnBenchReset" Content="รีเซ็ตค่าเทียบ" Style="{StaticResource DarkGlassButton}"
+                            Height="38" Padding="14,0" Margin="0,0,8,0" Click="BtnBenchReset_Click"/>
+                    <Button x:Name="BtnBenchRun" Content="▶ รัน Quick Benchmark" Style="{StaticResource PrimaryAmberButton}"
+                            Height="38" Padding="16,0" Click="BtnBenchRun_Click"/>
+                </StackPanel>
             </Grid>
 
-            <!-- 2-Tab Navigation Bar -->
+            <!-- 3-Tab Navigation Bar -->
             <StackPanel Orientation="Horizontal" Margin="0,0,0,14" UseLayoutRounding="True" SnapsToDevicePixels="True">
                 <Button x:Name="TabBtnCleanup" Content="Cleanup &amp; ISLC" Style="{StaticResource PrimaryAmberButton}"
                         Height="34" Padding="16,0" FontSize="12" Margin="0,0,8,0" Click="TabBtn_Click" Tag="cleanup"/>
                 <Button x:Name="TabBtnBackup" Content="Backup &amp; Restore Points" Style="{StaticResource DarkGlassButton}"
-                        Height="34" Padding="16,0" FontSize="12" Click="TabBtn_Click" Tag="backup"/>
+                        Height="34" Padding="16,0" FontSize="12" Margin="0,0,8,0" Click="TabBtn_Click" Tag="backup"/>
+                <Button x:Name="TabBtnBench" Content="Quick Benchmark (Before/After)" Style="{StaticResource DarkGlassButton}"
+                        Height="34" Padding="16,0" FontSize="12" Click="TabBtn_Click" Tag="bench"/>
             </StackPanel>
 
             <!-- TAB 1: CLEANUP & ISLC -->
@@ -320,6 +328,150 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- TAB 3: BEFORE / AFTER QUICK BENCHMARK -->
+            <StackPanel x:Name="PanelBench" Visibility="Collapsed">
+                <Border ctrl:HoverFx.Mode="card" CornerRadius="16" BorderBrush="{DynamicResource AmberTintBorderBrush}" BorderThickness="1"
+                        Background="{DynamicResource AmberHeroBg}" Padding="20,16" Margin="0,0,0,14">
+                    <Grid>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Before / After Quick Benchmark" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}"
+                                        BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                    <TextBlock Text="4 METRICS" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtBenchVerdict"
+                                       Text="กด '▶ รัน Quick Benchmark' ครั้งแรกเพื่อบันทึกค่า Before จากนั้นปรับทวีคแล้วกดรันอีกครั้งเพื่อเทียบผล After"
+                                       FontSize="12" Foreground="#C4C9DA" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <Button x:Name="BtnBenchPromote" Content="บันทึก After เป็น Before" Style="{StaticResource DarkGlassButton}"
+                                Height="34" Padding="14,0" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Click="BtnBenchPromote_Click"/>
+                    </Grid>
+                </Border>
+
+                <!-- 4 Side-by-Side Comparison Cards -->
+                <UniformGrid Columns="2" Margin="0,0,0,12">
+                    <!-- 1. Free RAM -->
+                    <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="18,14" Margin="0,0,8,10">
+                        <StackPanel>
+                            <TextBlock Text="RAM ว่าง (AVAILABLE RAM)" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <Grid Margin="0,10,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="BEFORE" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtRamBefore" Text="—" FontSize="19" FontWeight="Bold" Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="AFTER" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtRamAfter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                    <TextBlock Text="DELTA" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="TxtRamDelta" Text="—" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="ยิ่งมากยิ่งดี (ช่วยลดอาการ RAM เต็มตอนเล่นเกม)" FontSize="10.5" Foreground="#7A8096"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 2. Timer Jitter -->
+                    <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="18,14" Margin="8,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="TIMER JITTER (ความนิ่งของ Timer)" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <Grid Margin="0,10,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="BEFORE" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtTimerBefore" Text="—" FontSize="19" FontWeight="Bold" Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="AFTER" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtTimerAfter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                    <TextBlock Text="DELTA" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="TxtTimerDelta" Text="—" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock x:Name="TxtTimerAvgNote" Text="ยิ่งต่ำยิ่งนิ่ง (ลด input lag &amp; micro-stutter)" FontSize="10.5" Foreground="#7A8096"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 3. DNS Ping -->
+                    <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="18,14" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="DNS PING (1.1.1.1 · 4 PROBES)" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <Grid Margin="0,10,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="BEFORE" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtPingBefore" Text="—" FontSize="19" FontWeight="Bold" Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="AFTER" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtPingAfter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                    <TextBlock Text="DELTA" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="TxtPingDelta" Text="—" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="ยิ่งต่ำยิ่งตอบสนองไว (ms)" FontSize="10.5" Foreground="#7A8096"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 4. Background Processes -->
+                    <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                            CornerRadius="14" Padding="18,14" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="โปรเซสเบื้องหลัง (PROCESSES)" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                            <Grid Margin="0,10,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="BEFORE" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtProcBefore" Text="—" FontSize="19" FontWeight="Bold" Foreground="#C4C9DA" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="AFTER" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"/>
+                                    <TextBlock x:Name="TxtProcAfter" Text="—" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                                    <TextBlock Text="DELTA" FontSize="9.5" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                    <TextBlock x:Name="TxtProcDelta" Text="—" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="ยิ่งน้อยยิ่งลดการแย่ง CPU เบื้องหลัง" FontSize="10.5" Foreground="#7A8096"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Border Background="#0F1016" BorderBrush="#242736" BorderThickness="1" CornerRadius="10" Padding="14,9">
+                    <TextBlock x:Name="TxtBenchTimes" Text="Before: ยังไม่ได้บันทึก  ·  After: ยังไม่ได้บันทึก"
+                               FontSize="11" Foreground="#989FB5" FontFamily="{StaticResource MonoFont}"/>
                 </Border>
             </StackPanel>
         </StackPanel>

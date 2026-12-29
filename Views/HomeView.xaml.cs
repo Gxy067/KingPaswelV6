@@ -12,6 +12,7 @@ public partial class HomeView : UserControl
     public event Action? BoostRequested;
     public event Action? TweaksRequested;
     public event Action? LogRequested;
+    public event Action? BenchmarkRequested;
     public event Action<string>? ProfileRequested;
     public event Action<bool>? AutoBoostToggled;
     public event Action? BoostGameRequested;
@@ -30,7 +31,9 @@ public partial class HomeView : UserControl
         // Top Bento Cards
         TxtCpuPct.Text = $"{s.CpuPercent}%";
         TxtCpuName.Text = s.CpuName;
-        TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.0}GHz";
+        TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.00}GHz";
+        TxtCpuTemp.Text = s.CpuTempC.HasValue ? $"{s.CpuTempC.Value}°C" : "";
+        TxtCpuTemp.Foreground = TempBrush(s.CpuTempC);
         BarCpu.Value = s.CpuPercent;
 
         TxtRamPct.Text = $"{s.RamPercent}%";
@@ -39,11 +42,14 @@ public partial class HomeView : UserControl
         BarRam.Value = s.RamPercent;
 
         TxtGpuPct.Text = $"{s.GpuPercent}%";
-        TxtGpuVram.Text = s.GpuTempC.HasValue
-            ? $"{s.GpuTotalGb:0.#} GB · {s.GpuTempC.Value}°C"
-            : $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
+        TxtGpuVram.Text = $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
+        TxtGpuTemp.Text = s.GpuTempC.HasValue ? $"{s.GpuTempC.Value}°C" : "";
+        TxtGpuTemp.Foreground = TempBrush(s.GpuTempC);
         TxtGpuName.Text = s.GpuName;
         BarGpu.Value = s.GpuPercent;
+
+        // Thermal & Throttle Status Pill
+        UpdateThermalBadge(s);
 
         string freeTxt = s.DiskFreeGb < 10 ? $"{s.DiskFreeGb:0.0} GB free" : $"{s.DiskFreeGb:0} GB free";
         TxtDiskPct.Text = $"{s.DiskPercent}%";
@@ -110,8 +116,51 @@ public partial class HomeView : UserControl
 
     public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;
 
+    private static System.Windows.Media.SolidColorBrush TempBrush(int? tempC)
+    {
+        if (!tempC.HasValue) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
+        if (tempC.Value >= 90) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
+        if (tempC.Value >= 80) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 146, 60));
+        if (tempC.Value >= 68) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(250, 204, 21));
+        return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(74, 222, 128));
+    }
+
+    private void UpdateThermalBadge(TelemetrySnapshot s)
+    {
+        var (bg, bd, fg, txt) = s.ThrottleState switch
+        {
+            "THROTTLE" => (
+                System.Windows.Media.Color.FromRgb(0x3B, 0x11, 0x11),
+                System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44),
+                System.Windows.Media.Color.FromRgb(0xFC, 0xA5, 0xA5),
+                "⚠ THROTTLE"),
+            "HOT" => (
+                System.Windows.Media.Color.FromRgb(0x33, 0x1D, 0x0A),
+                System.Windows.Media.Color.FromRgb(0xF9, 0x73, 0x16),
+                System.Windows.Media.Color.FromRgb(0xFD, 0xBA, 0x74),
+                $"HOT {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C"),
+            "WARM" => (
+                System.Windows.Media.Color.FromRgb(0x2B, 0x24, 0x0B),
+                System.Windows.Media.Color.FromRgb(0xEA, 0xB3, 0x08),
+                System.Windows.Media.Color.FromRgb(0xFD, 0xE0, 0x47),
+                $"WARM {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C"),
+            _ => (
+                System.Windows.Media.Color.FromRgb(0x13, 0x25, 0x1B),
+                System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E),
+                System.Windows.Media.Color.FromRgb(0x4A, 0xDE, 0x80),
+                s.CpuTempC.HasValue ? $"TEMP OK · {s.CpuTempC.Value}°C" : $"PERF {s.CpuPerfPercent}%")
+        };
+
+        ThermalBadge.Background = new System.Windows.Media.SolidColorBrush(bg);
+        ThermalBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(bd);
+        TxtThermalBadge.Foreground = new System.Windows.Media.SolidColorBrush(fg);
+        TxtThermalBadge.Text = txt;
+        ThermalBadge.ToolTip = s.ThrottleReason;
+    }
+
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();
     private void BtnTweaks_Click(object sender, RoutedEventArgs e) => TweaksRequested?.Invoke();
+    private void BtnBenchmark_Click(object sender, RoutedEventArgs e) => BenchmarkRequested?.Invoke();
     private void BtnLog_Click(object sender, RoutedEventArgs e) => LogRequested?.Invoke();
     private void BtnProfEsports_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("esports");
     private void BtnProfBalanced_Click(object sender, RoutedEventArgs e) => ProfileRequested?.Invoke("balanced");

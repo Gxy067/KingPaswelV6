@@ -12,12 +12,14 @@ public partial class CleanupView : UserControl
     private readonly StandbyMemoryService _standby;
     private readonly UpdatePauseService _updatePause = new();
     private readonly BackupManagerService _backupMgr;
+    private readonly BenchmarkService _bench;
     private readonly ObservableCollection<CleanupItem> _items = new();
     private readonly ObservableCollection<BackupRecordItem> _backupRecords = new();
     private readonly ObservableCollection<BackupSnapshotFile> _snapshots = new();
     private readonly ObservableCollection<SystemRestorePointItem> _restorePoints = new();
     private bool _scannedOnce;
     private bool _backupLoadedOnce;
+    private string _activeTab = "cleanup"; // cleanup | backup | bench
 
     public event Action<string>? LogMessage;
     public event Action? BackupsChanged;
@@ -28,12 +30,13 @@ public partial class CleanupView : UserControl
     public int SnapshotCount => _snapshots.Count;
     public int RestorePointCount => _restorePoints.Count;
 
-    public CleanupView(CleanupService cleanup, StandbyMemoryService standby, BackupManagerService backupMgr)
+    public CleanupView(CleanupService cleanup, StandbyMemoryService standby, BackupManagerService backupMgr, BenchmarkService bench)
     {
         InitializeComponent();
         _cleanup = cleanup;
         _standby = standby;
         _backupMgr = backupMgr;
+        _bench = bench;
         foreach (var it in _cleanup.CreateItems()) _items.Add(it);
         CleanupList.ItemsSource = _items;
         BackupRecordList.ItemsSource = _backupRecords;
@@ -43,19 +46,27 @@ public partial class CleanupView : UserControl
         TglAutoPurge.IsChecked = AppSettingsService.Current.StandbyAutoPurge;
         RefreshThresholdVisuals();
         RefreshPauseStates();
+        RefreshBenchmarkUI();
         UpdateFooter();
     }
 
     public void SwitchTab(string tabId)
     {
+        _activeTab = tabId;
+        bool isCleanup = tabId == "cleanup";
         bool isBackup = tabId == "backup";
-        PanelCleanup.Visibility = isBackup ? Visibility.Collapsed : Visibility.Visible;
-        CleanupActionBar.Visibility = isBackup ? Visibility.Collapsed : Visibility.Visible;
+        bool isBench = tabId == "bench";
+
+        PanelCleanup.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
+        CleanupActionBar.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
         PanelBackup.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
         BackupActionBar.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
+        PanelBench.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
+        BenchActionBar.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
 
-        TabBtnCleanup.Style = (Style)FindResource(isBackup ? "DarkGlassButton" : "PrimaryAmberButton");
+        TabBtnCleanup.Style = (Style)FindResource(isCleanup ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnBench.Style = (Style)FindResource(isBench ? "PrimaryAmberButton" : "DarkGlassButton");
 
         if (isBackup && !_backupLoadedOnce)
         {
@@ -65,6 +76,10 @@ public partial class CleanupView : UserControl
         else if (isBackup)
         {
             RefreshBackupJsonAndSnapshots();
+        }
+        else if (isBench)
+        {
+            RefreshBenchmarkUI();
         }
     }
 
@@ -81,9 +96,9 @@ public partial class CleanupView : UserControl
     public void RefreshTheme()
     {
         RefreshThresholdVisuals();
-        bool isBackup = PanelBackup.Visibility == Visibility.Visible;
-        TabBtnCleanup.Style = (Style)FindResource(isBackup ? "DarkGlassButton" : "PrimaryAmberButton");
-        TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnCleanup.Style = (Style)FindResource(_activeTab == "cleanup" ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnBackup.Style = (Style)FindResource(_activeTab == "backup" ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnBench.Style = (Style)FindResource(_activeTab == "bench" ? "PrimaryAmberButton" : "DarkGlassButton");
     }
 
     private void RefreshThresholdVisuals()
@@ -375,5 +390,88 @@ public partial class CleanupView : UserControl
         TxtBackupStatus.Text = msg;
         LogMessage?.Invoke(msg);
         RefreshBackupJsonAndSnapshots();
+    }
+
+    // === TAB 3: BEFORE / AFTER QUICK BENCHMARK ===
+
+    public void RefreshBenchmarkUI()
+    {
+        var b = _bench.Store.Before;
+        var a = _bench.Store.After;
+
+        TxtRamBefore.Text = b != null ? $"{b.FreeRamMb:N0}" : "—";
+        TxtRamAfter.Text = a != null ? $"{a.FreeRamMb:N0}" : "—";
+        SetDelta(TxtRamDelta, b != null && a != null ? a.FreeRamMb - b.FreeRamMb : (double?)null, " MB", higherIsBetter: true);
+
+        TxtTimerBefore.Text = b != null ? $"{b.TimerJitterMs:0.00}" : "—";
+        TxtTimerAfter.Text = a != null ? $"{a.TimerJitterMs:0.00}" : "—";
+        SetDelta(TxtTimerDelta, b != null && a != null ? Math.Round(a.TimerJitterMs - b.TimerJitterMs, 2) : (double?)null, " ms", higherIsBetter: false);
+        if (a != null || b != null)
+        {
+            var refSnap = a ?? b!;
+            TxtTimerAvgNote.Text = $"คาบเฉลี่ยจริง {refSnap.TimerAvgMs:0.00} ms · ยิ่งต่ำยิ่งนิ่ง";
+        }
+
+        TxtPingBefore.Text = b != null ? (b.DnsReachable ? $"{b.DnsPingMs:0.0}" : "N/A") : "—";
+        TxtPingAfter.Text = a != null ? (a.DnsReachable ? $"{a.DnsPingMs:0.0}" : "N/A") : "—";
+        SetDelta(TxtPingDelta, b != null && a != null && b.DnsReachable && a.DnsReachable ? Math.Round(a.DnsPingMs - b.DnsPingMs, 1) : (double?)null, " ms", higherIsBetter: false);
+
+        TxtProcBefore.Text = b != null ? $"{b.BackgroundProcs}" : "—";
+        TxtProcAfter.Text = a != null ? $"{a.BackgroundProcs}" : "—";
+        SetDelta(TxtProcDelta, b != null && a != null ? a.BackgroundProcs - b.BackgroundProcs : (double?)null, "", higherIsBetter: false);
+
+        TxtBenchTimes.Text = $"Before: {(b != null ? b.Timestamp : "ยังไม่ได้บันทึก")}  ·  After: {(a != null ? a.Timestamp : "ยังไม่ได้บันทึก")}";
+
+        if (b == null)
+            TxtBenchVerdict.Text = "กด '▶ รัน Quick Benchmark' ครั้งแรกเพื่อบันทึกค่า Before จากนั้นปรับทวีคแล้วกดรันอีกครั้งเพื่อเทียบผล After";
+        else if (a == null)
+            TxtBenchVerdict.Text = "บันทึกค่า Before เรียบร้อยแล้ว! ลองปรับทวีคหรือกด QUICK BOOST แล้วรันอีกครั้งเพื่อดูผลต่าง After";
+        else
+            TxtBenchVerdict.Text = $"ผลเทียบ: RAM ว่าง {(a.FreeRamMb - b.FreeRamMb):+#,0;-#,0;0} MB · Timer Jitter {(a.TimerJitterMs - b.TimerJitterMs):+0.00;-0.00;0.00} ms · DNS Ping {(a.DnsPingMs - b.DnsPingMs):+0.0;-0.0;0.0} ms · โปรเซส {(a.BackgroundProcs - b.BackgroundProcs):+0;-0;0}";
+    }
+
+    private static void SetDelta(TextBlock tb, double? delta, string unit, bool higherIsBetter)
+    {
+        if (!delta.HasValue)
+        {
+            tb.Text = "—";
+            tb.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
+            return;
+        }
+        double d = delta.Value;
+        bool good = higherIsBetter ? d > 0 : d < 0;
+        bool bad = higherIsBetter ? d < 0 : d > 0;
+        string sign = d > 0 ? "+" : "";
+        tb.Text = Math.Abs(d) < 0.001 ? $"0{unit}" : $"{sign}{d:0.##}{unit}";
+        tb.Foreground = new System.Windows.Media.SolidColorBrush(
+            good ? System.Windows.Media.Color.FromRgb(74, 222, 128) :
+            bad ? System.Windows.Media.Color.FromRgb(248, 113, 113) :
+            System.Windows.Media.Color.FromRgb(203, 213, 225));
+    }
+
+    private async void BtnBenchRun_Click(object sender, RoutedEventArgs e)
+    {
+        BtnBenchRun.IsEnabled = false;
+        TxtBenchVerdict.Text = "กำลังวัดค่า RAM ว่าง · Timer Jitter · DNS Ping (1.1.1.1) · โปรเซสเบื้องหลัง...";
+        bool asBefore = _bench.Store.Before == null;
+        var snap = await _bench.RunAsync(asBefore);
+        RefreshBenchmarkUI();
+        LogMessage?.Invoke($"Quick Benchmark ({(asBefore ? "Before" : "After")}): RAM {snap.FreeRamMb:N0}MB · Timer Jitter {snap.TimerJitterMs:0.00}ms · Ping {snap.DnsPingMs:0.0}ms · Procs {snap.BackgroundProcs}");
+        BtnBenchRun.IsEnabled = true;
+    }
+
+    private void BtnBenchPromote_Click(object sender, RoutedEventArgs e)
+    {
+        if (_bench.Store.After == null) return;
+        _bench.PromoteAfterToBefore();
+        RefreshBenchmarkUI();
+        LogMessage?.Invoke("ย้ายผล After ไปเป็นค่าตั้งต้น Before เรียบร้อยแล้ว");
+    }
+
+    private void BtnBenchReset_Click(object sender, RoutedEventArgs e)
+    {
+        _bench.Reset();
+        RefreshBenchmarkUI();
+        LogMessage?.Invoke("รีเซ็ตผล Before / After Benchmark แล้ว");
     }
 }
