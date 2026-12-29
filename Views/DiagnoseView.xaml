@@ -8,18 +8,20 @@
             <!-- Header -->
             <Grid Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="SMART DIAGNOSE // HEALTH ANALYZER" FontSize="10" FontWeight="Bold"
+                    <TextBlock x:Name="TxtDiagEyebrow" Text="SMART DIAGNOSE // HEALTH ANALYZER" FontSize="10" FontWeight="Bold"
                                Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                    <TextBlock Text="System Health Score" FontSize="26" FontWeight="Bold"
+                    <TextBlock x:Name="TxtDiagTitle" Text="System Health Score" FontSize="26" FontWeight="Bold"
                                Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="BtnBack" Content="← Dashboard" Style="{StaticResource DarkGlassButton}"
-                            Height="38" Padding="15,0" Margin="0,0,8,0" Click="BtnBack_Click"/>
+                            Height="38" Padding="14,0" Margin="0,0,7,0" Click="BtnBack_Click"/>
+                    <Button x:Name="BtnExportRep" Content="Export Report" Style="{StaticResource DarkGlassButton}"
+                            Height="38" Padding="14,0" Margin="0,0,7,0" Click="BtnExportRep_Click"/>
                     <Button x:Name="BtnScan" Content="สแกนใหม่" Style="{StaticResource DarkGlassButton}"
-                            Height="38" Padding="16,0" Margin="0,0,8,0" Click="BtnScan_Click"/>
+                            Height="38" Padding="15,0" Margin="0,0,7,0" Click="BtnScan_Click"/>
                     <Button x:Name="BtnFixAll" Content="Fix All Recommended" Style="{StaticResource PrimaryAmberButton}"
-                            Height="38" Padding="18,0" Click="BtnFixAll_Click"/>
+                            Height="38" Padding="16,0" Click="BtnFixAll_Click"/>
                 </StackPanel>
             </Grid>
 
@@ -83,7 +85,7 @@
 
             <!-- Section Title -->
             <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
-                <TextBlock Text="ผลการวิเคราะห์ (เรียงจากตัวการที่กระทบมากที่สุด)" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                <TextBlock x:Name="TxtFindingsHdr" Text="ผลการวิเคราะห์ (เรียงจากตัวการที่กระทบมากที่สุด)" FontSize="13.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                 <TextBlock x:Name="TxtScanTime" Text="" FontSize="11" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}"
                            Margin="12,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>

@@ -20,6 +20,22 @@ public partial class DebloaterView : UserControl
     {
         InitializeComponent();
         AppsList.ItemsSource = _apps;
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        TxtDebloatTitle.Text = AppSettingsService.T("ถอนแอพแถม Windows (UWP Debloater)", "Windows Bloatware (UWP) Debloater");
+        BtnRescan.Content = AppSettingsService.T("สแกนแอพ", "Scan Apps");
+        TxtStatus.Text = AppSettingsService.T(
+            "ปิดสวิตช์เพื่อถอนแอพติดเครื่องที่ไม่จำเป็น · เปิดกลับเพื่อติดตั้งคืน (หรือเปิด Microsoft Store)",
+            "Toggle OFF to uninstall bloatware · Toggle ON to restore (or open Microsoft Store)");
+        if (_apps.Count > 0) UpdateSummary();
+        else
+        {
+            TxtSummary.Text = AppSettingsService.T("ยังไม่ได้สแกนแอพ UWP บนเครื่อง", "Click 'Scan Apps' to inspect installed UWP apps");
+            BtnSafeBatch.Content = AppSettingsService.T("ถอนตัวแนะนำ (Safe)", "Remove Safe Batch");
+        }
     }
 
     public void EnsureLoaded()

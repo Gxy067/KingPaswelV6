@@ -9,8 +9,8 @@
             <!-- Header + Tab Switcher -->
             <Grid Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="SYSTEM MAINTENANCE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                    <TextBlock Text="Cleanup &amp; Maintenance" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
+                    <TextBlock x:Name="TxtHeaderEyebrow" Text="SYSTEM MAINTENANCE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                    <TextBlock x:Name="TxtHeaderTitle" Text="Cleanup &amp; Maintenance" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
                 </StackPanel>
                 <StackPanel x:Name="CleanupActionBar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button x:Name="BtnScan" Content="สแกนไฟล์" Style="{StaticResource DarkGlassButton}"
@@ -32,18 +32,20 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 5-Tab Navigation Bar -->
+            <!-- 6-Tab Navigation Bar -->
             <StackPanel Orientation="Horizontal" Margin="0,0,0,14" UseLayoutRounding="True" SnapsToDevicePixels="True">
                 <Button x:Name="TabBtnCleanup" Content="Cleanup &amp; ISLC" Style="{StaticResource PrimaryAmberButton}"
-                        Height="34" Padding="14,0" FontSize="11.5" Margin="0,0,7,0" Click="TabBtn_Click" Tag="cleanup"/>
+                        Height="34" Padding="13,0" FontSize="11.5" Margin="0,0,6,0" Click="TabBtn_Click" Tag="cleanup"/>
                 <Button x:Name="TabBtnDisk" Content="Disk Analyzer" Style="{StaticResource DarkGlassButton}"
-                        Height="34" Padding="14,0" FontSize="11.5" Margin="0,0,7,0" Click="TabBtn_Click" Tag="disk"/>
-                <Button x:Name="TabBtnDebloat" Content="Debloater (UWP)" Style="{StaticResource DarkGlassButton}"
-                        Height="34" Padding="14,0" FontSize="11.5" Margin="0,0,7,0" Click="TabBtn_Click" Tag="debloat"/>
+                        Height="34" Padding="13,0" FontSize="11.5" Margin="0,0,6,0" Click="TabBtn_Click" Tag="disk"/>
+                <Button x:Name="TabBtnDebloat" Content="Debloater" Style="{StaticResource DarkGlassButton}"
+                        Height="34" Padding="13,0" FontSize="11.5" Margin="0,0,6,0" Click="TabBtn_Click" Tag="debloat"/>
                 <Button x:Name="TabBtnBackup" Content="Backup &amp; RP" Style="{StaticResource DarkGlassButton}"
-                        Height="34" Padding="14,0" FontSize="11.5" Margin="0,0,7,0" Click="TabBtn_Click" Tag="backup"/>
+                        Height="34" Padding="13,0" FontSize="11.5" Margin="0,0,6,0" Click="TabBtn_Click" Tag="backup"/>
                 <Button x:Name="TabBtnBench" Content="Benchmark" Style="{StaticResource DarkGlassButton}"
-                        Height="34" Padding="14,0" FontSize="11.5" Click="TabBtn_Click" Tag="bench"/>
+                        Height="34" Padding="13,0" FontSize="11.5" Margin="0,0,6,0" Click="TabBtn_Click" Tag="bench"/>
+                <Button x:Name="TabBtnRepair" Content="Repair &amp; Report" Style="{StaticResource DarkGlassButton}"
+                        Height="34" Padding="13,0" FontSize="11.5" Click="TabBtn_Click" Tag="repair"/>
             </StackPanel>
 
             <!-- TAB 1: CLEANUP & ISLC -->
@@ -485,6 +487,9 @@
 
             <!-- TAB 5: WINDOWS BLOATWARE (UWP) DEBLOATER -->
             <views:DebloaterView x:Name="PanelDebloat" Visibility="Collapsed"/>
+
+            <!-- TAB 6: SYSTEM HEALTH QUICK REPAIR & SUPPORT REPORT -->
+            <views:RepairReportView x:Name="PanelRepair" Visibility="Collapsed"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

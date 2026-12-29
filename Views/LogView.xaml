@@ -11,14 +11,17 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
-                <TextBlock Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
-                <TextBlock Text="System Log" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
+                <TextBlock x:Name="TxtLogEyebrow" Text="ACTIVITY STREAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
+                <TextBlock x:Name="TxtLogTitle" Text="System Log" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,2,0,0" FontFamily="{DynamicResource DisplayFont}"/>
             </StackPanel>
-            <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#171923"
-                    BorderBrush="#2C3042" BorderThickness="1" CornerRadius="10" Padding="12,5">
-                <TextBlock x:Name="TxtCount" Text="0 EVENTS" FontSize="10.5" FontWeight="Bold"
-                           Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
-            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="BtnClearLog" Content="Clear" Style="{StaticResource DarkGlassButton}"
+                        Height="30" Padding="12,0" FontSize="11" Margin="0,0,8,0" Click="BtnClearLog_Click"/>
+                <Border Background="#171923" BorderBrush="#2C3042" BorderThickness="1" CornerRadius="10" Padding="12,5">
+                    <TextBlock x:Name="TxtCount" Text="0 EVENTS" FontSize="10.5" FontWeight="Bold"
+                               Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                </Border>
+            </StackPanel>
         </Grid>
 
         <Border Grid.Row="1" Background="#0D0E14" BorderBrush="#232634" BorderThickness="1"

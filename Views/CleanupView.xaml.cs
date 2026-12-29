@@ -19,10 +19,11 @@ public partial class CleanupView : UserControl
     private readonly ObservableCollection<SystemRestorePointItem> _restorePoints = new();
     private bool _scannedOnce;
     private bool _backupLoadedOnce;
-    private string _activeTab = "cleanup"; // cleanup | disk | debloat | backup | bench
+    private string _activeTab = "cleanup"; // cleanup | disk | debloat | backup | bench | repair
 
     public event Action<string>? LogMessage;
     public event Action? BackupsChanged;
+    public event Action<string>? ReportExportRequested; // "txt" | "html" | "copy"
 
     public int ItemCount => _items.Count;
     public IReadOnlyList<CleanupItem> Items => _items;
@@ -33,6 +34,7 @@ public partial class CleanupView : UserControl
     public Task ScanDebloaterForTestAsync() => PanelDebloat.ScanAsync();
     public int DebloaterAppCount => PanelDebloat.AppCount;
     public int DebloaterInstalledCount => PanelDebloat.InstalledCount;
+    public int RepairActionCount => PanelRepair.RepairCount;
 
     public CleanupView(CleanupService cleanup, StandbyMemoryService standby, BackupManagerService backupMgr, BenchmarkService bench)
     {
@@ -49,8 +51,11 @@ public partial class CleanupView : UserControl
 
         PanelDisk.LogMessage += msg => LogMessage?.Invoke(msg);
         PanelDebloat.LogMessage += msg => LogMessage?.Invoke(msg);
+        PanelRepair.LogMessage += msg => LogMessage?.Invoke(msg);
+        PanelRepair.ExportRequested += fmt => ReportExportRequested?.Invoke(fmt);
 
         TglAutoPurge.IsChecked = AppSettingsService.Current.StandbyAutoPurge;
+        ApplyLanguage();
         RefreshThresholdVisuals();
         RefreshPauseStates();
         RefreshBenchmarkUI();
@@ -65,6 +70,7 @@ public partial class CleanupView : UserControl
         bool isDebloat = tabId == "debloat";
         bool isBackup = tabId == "backup";
         bool isBench = tabId == "bench";
+        bool isRepair = tabId == "repair";
 
         PanelCleanup.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
         CleanupActionBar.Visibility = isCleanup ? Visibility.Visible : Visibility.Collapsed;
@@ -74,12 +80,14 @@ public partial class CleanupView : UserControl
         BackupActionBar.Visibility = isBackup ? Visibility.Visible : Visibility.Collapsed;
         PanelBench.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
         BenchActionBar.Visibility = isBench ? Visibility.Visible : Visibility.Collapsed;
+        PanelRepair.Visibility = isRepair ? Visibility.Visible : Visibility.Collapsed;
 
         TabBtnCleanup.Style = (Style)FindResource(isCleanup ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnDisk.Style = (Style)FindResource(isDisk ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnDebloat.Style = (Style)FindResource(isDebloat ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBackup.Style = (Style)FindResource(isBackup ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBench.Style = (Style)FindResource(isBench ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnRepair.Style = (Style)FindResource(isRepair ? "PrimaryAmberButton" : "DarkGlassButton");
 
         if (isBackup && !_backupLoadedOnce)
         {
@@ -98,6 +106,31 @@ public partial class CleanupView : UserControl
         {
             PanelDebloat.EnsureLoaded();
         }
+    }
+
+    public void ApplyLanguage()
+    {
+        TxtHeaderEyebrow.Text = AppSettingsService.T("บำรุงรักษาระบบ", "SYSTEM MAINTENANCE");
+        TxtHeaderTitle.Text = AppSettingsService.T("Cleanup & บำรุงรักษา", "Cleanup & Maintenance");
+        BtnScan.Content = AppSettingsService.T("สแกนไฟล์", "Scan Junk");
+        BtnClean.Content = AppSettingsService.T("ล้างไฟล์", "Clean Now");
+        BtnRefreshBackup.Content = AppSettingsService.T("รีเฟรชรายการ", "Refresh");
+        BtnCreateRp.Content = AppSettingsService.T("+ สร้าง Restore Point", "+ Restore Point");
+        BtnBenchReset.Content = AppSettingsService.T("รีเซ็ตค่าเทียบ", "Reset");
+        BtnBenchRun.Content = AppSettingsService.T("▶ รัน Quick Benchmark", "▶ Run Benchmark");
+        BtnReduceRam.Content = AppSettingsService.T("คืนแรมทันที", "Boost RAM");
+        BtnPurgeStandby.Content = AppSettingsService.T("ล้าง Standby ทันที", "Purge Standby");
+        TabBtnCleanup.Content = AppSettingsService.T("ล้างขยะ & ISLC", "Cleanup & ISLC");
+        TabBtnDisk.Content = AppSettingsService.T("วิเคราะห์พื้นที่", "Disk Analyzer");
+        TabBtnDebloat.Content = AppSettingsService.T("ถอนแอพแถม", "Debloater");
+        TabBtnBackup.Content = AppSettingsService.T("Backup & จุดกู้คืน", "Backup & RP");
+        TabBtnBench.Content = AppSettingsService.T("วัดผลเทียบ", "Benchmark");
+        TabBtnRepair.Content = AppSettingsService.T("ซ่อม & รายงาน", "Repair & Report");
+        PanelDisk.ApplyLanguage();
+        PanelDebloat.ApplyLanguage();
+        PanelRepair.ApplyLanguage();
+        RefreshPauseStates();
+        UpdateFooter();
     }
 
     public void RefreshPauseStates()
@@ -119,6 +152,7 @@ public partial class CleanupView : UserControl
         TabBtnDebloat.Style = (Style)FindResource(_activeTab == "debloat" ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBackup.Style = (Style)FindResource(_activeTab == "backup" ? "PrimaryAmberButton" : "DarkGlassButton");
         TabBtnBench.Style = (Style)FindResource(_activeTab == "bench" ? "PrimaryAmberButton" : "DarkGlassButton");
+        TabBtnRepair.Style = (Style)FindResource(_activeTab == "repair" ? "PrimaryAmberButton" : "DarkGlassButton");
     }
 
     private void RefreshThresholdVisuals()

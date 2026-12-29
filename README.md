@@ -1,4 +1,4 @@
-# KingPaswel v3.0.0
+# KingPaswel v3.1.0
 
 โปรแกรมปรับแต่งและมอนิเตอร์ประสิทธิภาพ Windows แบบ `.NET 8 WPF` ในธีม **Royal Obsidian & Amber Gold** พร้อมสวิตช์เปิด-ปิดจริงทุกหัวข้อ และระบบสำรองค่าเดิมก่อนแก้ไข
 
@@ -49,6 +49,9 @@
 - **Disk Space Analyzer (Large Files & Folders)** — แท็บ `Disk Analyzer` ในหน้า `Cleanup & Maintenance` สแกนหาโฟลเดอร์และไฟล์ขนาดใหญ่ `>= 50 MB` บนไดรฟ์ `C:` หรือไดรฟ์อื่น พร้อมปุ่มเปิดใน Explorer และลบลงถังขยะอย่างปลอดภัย (ล็อกโฟลเดอร์ระบบสำคัญอัตโนมัติ)
 - **Windows Bloatware (UWP) Debloater** — แท็บ `Debloater (UWP)` ในหน้า `Cleanup & Maintenance` สแกนแอพติดเครื่องที่ไม่จำเป็น (Cortana, Bing News, Weather, Clipchamp, Solitaire, Xbox Game Bar ฯลฯ) พร้อมสวิตช์ถอน/ติดตั้งกลับ และปุ่ม `ถอนตัวแนะนำ (Safe)`
 - **Forced Admin & Always-On System Tray** — บังคับเปิดด้วยสิทธิ์ **Administrator** (`requireAdministrator` ใน `app.manifest`), แสดงไอคอนมงกุฎ KingPaswel ใน System Tray ตลอดเวลา, กด `X` ย่อลงทำงานเบื้องหลังได้ทันที (ปิดเปิดได้ใน `Settings`), และป้องกันเปิดโปรแกรมซ้อนด้วย Single-Instance Guard
+- **Spec & Support Report Exporter (`.txt` / `.html` / Discord)** — แท็บ `Repair & Report` และปุ่ม `Export Report` ในหน้า `Smart Diagnose` ส่งออกสเปกเครื่อง, เวอร์ชัน BIOS/ไดรเวอร์ GPU & LAN, คะแนนสุขภาพเครื่อง และทวีคที่เปิดอยู่เป็นรายงานพร้อมส่งทีมงาน
+- **System Health Quick Repair** — รวมปุ่มซ่อมระบบด่วนพร้อมคอนโซลแสดงผลสด (`SFC /scannow`, `DISM /RestoreHealth`, `Network Stack Reset`, `Flush DNS & Renew IP`, `Restart Windows Explorer`)
+- **Full TH / EN Localization** — สลับภาษาไทย/อังกฤษครบทุกหน้าหลัก (`Dashboard`, `Smart Diagnose`, `Cleanup & Maintenance`, `Disk Analyzer`, `Debloater`, `Repair & Report`, `Startup/Services/IRQ`, `FiveM`, `Settings`, `Log`)
 
 ## วิธีสร้าง Release อัตโนมัติบน GitHub Actions
 มีไฟล์ workflow พร้อมใช้งานอยู่ที่ [`.github/workflows/release.yml`](.github/workflows/release.yml)

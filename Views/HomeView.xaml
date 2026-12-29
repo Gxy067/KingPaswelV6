@@ -44,27 +44,27 @@
                     <Button Style="{StaticResource PrimaryAmberButton}" Padding="16,8" Margin="0,0,8,0" Click="BtnBoost_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M13 2L3 14h7l-1 8 10-12h-7l1-8z" Fill="#0A0A0C" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0"/>
-                            <TextBlock Text="QUICK BOOST" FontSize="11" FontWeight="Bold" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtBtnBoost" Text="QUICK BOOST" FontSize="11" FontWeight="Bold" FontFamily="{StaticResource MonoFont}"/>
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource DarkGlassButton}" Padding="13,8" Margin="0,0,8,0" Click="BtnTweaks_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4" Stroke="#E6E9F2" StrokeThickness="1.5"
                                   Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0"/>
-                            <TextBlock Text="TWEAKS" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtBtnTweaks" Text="TWEAKS" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource DarkGlassButton}" Height="34" Padding="13,0" Margin="0,0,8,0" Click="BtnDiagnose_Click" ToolTip="Smart Diagnose &amp; Health Score (0–100)">
-                        <TextBlock Text="DIAGNOSE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock x:Name="TxtBtnDiag" Text="DIAGNOSE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>
                     </Button>
                     <Button Style="{StaticResource DarkGlassButton}" Height="34" Padding="13,0" Margin="0,0,8,0" Click="BtnBenchmark_Click" ToolTip="Before / After Quick Benchmark">
-                        <TextBlock Text="BENCH" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
+                        <TextBlock x:Name="TxtBtnBench" Text="BENCH" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
                     </Button>
                     <Button Style="{StaticResource DarkGlassButton}" Height="34" Padding="13,0" Click="BtnLog_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M4 5h16v14H4z M7 10l3 2.5L7 15 M12 15h4" Stroke="#E6E9F2" StrokeThickness="1.4"
                                   Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0"/>
-                            <TextBlock Text="LOG" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtBtnLog" Text="LOG" FontSize="11" FontWeight="SemiBold" FontFamily="{StaticResource MonoFont}"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -220,8 +220,8 @@
 
                         <Grid Grid.Row="0" Margin="0,0,0,8">
                             <StackPanel>
-                                <TextBlock Text="PERFORMANCE MONITOR" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
-                                <TextBlock Text="60-second system utilization curve" FontSize="10.5" Foreground="#7A8096" Margin="0,1,0,0"/>
+                                <TextBlock x:Name="TxtPerfTitle" Text="PERFORMANCE MONITOR" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                                <TextBlock x:Name="TxtPerfSub" Text="60-second system utilization curve" FontSize="10.5" Foreground="#7A8096" Margin="0,1,0,0"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                                 <Border Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}" BorderThickness="0.8" CornerRadius="7" Padding="8,2.5" Margin="0,0,6,0">
@@ -258,7 +258,7 @@
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0" Margin="0,0,0,8">
-                            <TextBlock Text="ACTIVE PROCESSES" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                            <TextBlock x:Name="TxtTasksTitle" Text="ACTIVE PROCESSES" FontSize="11" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{StaticResource MonoFont}"/>
                             <TextBlock Text="REALTIME" FontSize="9.5" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
 

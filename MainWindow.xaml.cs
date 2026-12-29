@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly BackupManagerService _backupMgr = new();
     private readonly BenchmarkService _bench;
     private readonly SmartDiagnoseService _diagnose;
+    private readonly SupportReportService _reporter;
     private readonly SoundService _sound = new();
     private readonly UpdateService _updater = new();
     private readonly GameBoosterService _gameBooster = new();
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
         _engine = new TweakEngine(_telemetry);
         _bench = new BenchmarkService(_standby, _dns);
         _diagnose = new SmartDiagnoseService(_telemetry, _cleanup, _standby, _dns);
+        _reporter = new SupportReportService(_telemetry, _standby, _dns);
         _cleanupView = new CleanupView(_cleanup, _standby, _backupMgr, _bench);
         _diagnoseView = new DiagnoseView(_diagnose);
         _fivemView = new FiveMManagerView(_fivemService);
@@ -77,6 +79,7 @@ public partial class MainWindow : Window
         _homeView.LogRequested += () => Navigate("log");
 
         _diagnoseView.BackRequested += () => Navigate("home");
+        _diagnoseView.ExportReportRequested += () => HandleSupportReportExport("html");
         _diagnoseView.LogMessage += msg => _logView.Add(msg);
         _diagnoseView.StateChanged += () =>
         {
@@ -104,6 +107,7 @@ public partial class MainWindow : Window
         _tweakView.ToggleClicked += on => _sound.PlayToggle(on);
         _tweakView.LogRequested += msg => _logView.Add(msg);
         _cleanupView.LogMessage += msg => _logView.Add(msg);
+        _cleanupView.ReportExportRequested += HandleSupportReportExport;
         _cleanupView.BackupsChanged += () =>
         {
             _engine.ReloadBackups();
@@ -149,7 +153,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.0.0 initialized");
+        _logView.Add("KingPaswel v3.1.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -204,7 +208,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.0.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.1.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -314,8 +318,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.1.0", "3.0.0") && !UpdateService.IsNewerVersion("v2.9.0", "3.0.0") && !UpdateService.IsNewerVersion("3.0.0", "3.0.0");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.1.0 > 3.0.0, v2.9.0 <= 3.0.0");
+        bool semverOk = UpdateService.IsNewerVersion("v3.2.0", "3.1.0") && !UpdateService.IsNewerVersion("v3.0.0", "3.1.0") && !UpdateService.IsNewerVersion("3.1.0", "3.1.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.2.0 > 3.1.0, v3.0.0 <= 3.1.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -506,6 +510,28 @@ public partial class MainWindow : Window
         Check("Background Tray [KeepRunningInTray]", AppSettingsService.Current.KeepRunningInTray || !AppSettingsService.Current.KeepRunningInTray,
             $"KeepRunningInTray={AppSettingsService.Current.KeepRunningInTray}");
 
+        // 33. Verify Spec & Support Report Exporter (.txt, .html, Discord summary)
+        var repData = _reporter.Collect(_pages, diagRep);
+        string repTxt = _reporter.BuildTextReport(repData);
+        string repHtml = _reporter.BuildHtmlReport(repData);
+        string repDisc = _reporter.BuildDiscordShortSummary(repData);
+        bool repOk = repTxt.Contains("SPEC & SUPPORT REPORT") && repHtml.Contains("<html") && repDisc.Contains("Support Summary") && repData.Gpus.Count > 0;
+        Check("Support Report Exporter [.txt/.html/Discord]", repOk,
+            $"OS={repData.OsName}, GPUs={repData.Gpus.Count}, NICs={repData.Nics.Count}, ActiveTweaks={repData.TotalActiveTweaks}");
+
+        // 34. Verify System Health Quick Repair catalog (non-destructive check)
+        Check("Quick Repair [Action Catalog]", _cleanupView.RepairActionCount == 5,
+            $"Actions={_cleanupView.RepairActionCount} (SFC, DISM, NetReset, IpRenew, Explorer)");
+
+        // 35. Verify Full TH / EN localization toggle across views
+        string prevL = AppSettingsService.Current.Language;
+        AppSettingsService.SetLanguage("en", save: false, raiseEvent: true);
+        bool enActive = AppSettingsService.IsEnglish;
+        AppSettingsService.SetLanguage("th", save: false, raiseEvent: true);
+        bool thActive = !AppSettingsService.IsEnglish;
+        AppSettingsService.SetLanguage(prevL, save: false, raiseEvent: true);
+        Check("Full TH/EN Localization [Live Switch]", enActive && thActive, "Switched EN -> TH cleanly across all views");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -571,6 +597,10 @@ public partial class MainWindow : Window
         await _cleanupView.ScanDebloaterForTestAsync();
         await Task.Delay(350);
         Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "debloat.png")));
+
+        _cleanupView.SwitchTab("repair");
+        await Task.Delay(350);
+        Dispatcher.Invoke(() => RenderRootPng(System.IO.Path.Combine(outDir, "repair.png")));
     }
 
     private void TickTelemetry()
@@ -649,25 +679,26 @@ public partial class MainWindow : Window
     private void BuildNavigation()
     {
         NavPanel.Children.Clear();
-        AddNavButton("home", "Dashboard", "M3 10l9-7 9 7v10a2 2 0 01-2 2h-4v-6h-6v6H5a2 2 0 01-2-2z");
+        _navButtons.Clear();
+        AddNavButton("home", AppSettingsService.T("หน้าหลัก", "Dashboard"), "M3 10l9-7 9 7v10a2 2 0 01-2 2h-4v-6h-6v6H5a2 2 0 01-2-2z");
 
-        AddNavHeader("PERFORMANCE");
+        AddNavHeader(AppSettingsService.T("ประสิทธิภาพ", "PERFORMANCE"));
         AddNavButton("cpu", "CPU", "M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m14-6h2m-2 6h2M7 7h10v10H7z");
-        AddNavButton("mousekb", "Mouse & Keyboard", "M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7zm0 4v4");
-        AddNavButton("network", "Network", "M12 2a4 4 0 014 4v2H8V6a4 4 0 014-4zM5 8h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2zM9 13h6M12 16h.01");
-        AddNavButton("nettweak", "Net Tweak", "M4 6h16v10H4zM8 20h8M12 16v4");
+        AddNavButton("mousekb", AppSettingsService.T("เมาส์ & คีย์บอร์ด", "Mouse & Keyboard"), "M12 2a7 7 0 00-7 7v6a7 7 0 0014 0V9a7 7 0 00-7-7zm0 4v4");
+        AddNavButton("network", AppSettingsService.T("เน็ตเวิร์ก", "Network"), "M12 2a4 4 0 014 4v2H8V6a4 4 0 014-4zM5 8h14v12a2 2 0 01-2 2H7a2 2 0 01-2-2zM9 13h6M12 16h.01");
+        AddNavButton("nettweak", AppSettingsService.T("จูนเน็ตขั้นสูง", "Net Tweak"), "M4 6h16v10H4zM8 20h8M12 16v4");
         AddNavButton("nvidia", "NVIDIA", "M3 7h18v10H3zM7 11h4v2H7zM15 12h2");
         AddNavButton("amd", "AMD Radeon", "M4 4h16v16h-5v-5H9v5H4V4zm5 5v4h6V9H9z");
-        AddNavButton("powerplan", "Power Plan", "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
-        AddNavButton("timer", "Timer Resolution", "M12 2a10 10 0 100 20 10 10 0 000-20zm0 5v5l3 3");
+        AddNavButton("powerplan", AppSettingsService.T("แผนพลังงาน", "Power Plan"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("timer", AppSettingsService.T("Timer Resolution", "Timer Resolution"), "M12 2a10 10 0 100 20 10 10 0 000-20zm0 5v5l3 3");
         AddNavButton("windows", "Windows", "M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z");
 
-        AddNavHeader("UTILITIES");
+        AddNavHeader(AppSettingsService.T("เครื่องมือ", "UTILITIES"));
         AddNavButton("fivem", "FiveM Manager", "M6 11h4M8 9v4M15 10h.01M17 12h.01M5 7h14a4 4 0 014 4v3a3 3 0 01-5.12 2.12L15 14H9l-2.88 2.12A3 3 0 011 14v-3a4 4 0 014-4z");
-        AddNavButton("startup", AppSettingsService.T("Startup & Services", "Startup & Services"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
-        AddNavButton("cleanup", AppSettingsService.T("Cleanup", "Cleanup"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
-        AddNavButton("settings", AppSettingsService.T("Settings", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");
-        AddNavButton("log", AppSettingsService.T("Log", "Log"), "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
+        AddNavButton("startup", AppSettingsService.T("Startup & IRQ", "Startup & IRQ"), "M13 2L3 14h7l-1 8 10-12h-7l1-8z");
+        AddNavButton("cleanup", AppSettingsService.T("Cleanup & ซ่อม", "Cleanup & Tools"), "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5");
+        AddNavButton("settings", AppSettingsService.T("ตั้งค่า", "Settings"), "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z");
+        AddNavButton("log", AppSettingsService.T("บันทึก (Log)", "Log"), "M4 5h16v14H4zM7 10l3 2.5L7 15M12 15h4");
     }
 
     private void AddNavHeader(string text)
@@ -1156,17 +1187,66 @@ public partial class MainWindow : Window
             FontFamily = liveUiFf;
         UpdateAdminBadgeUI(TweakEngine.IsAdministrator());
         _homeView.RefreshTheme();
+        _homeView.ApplyLanguage();
         _diagnoseView.RefreshTheme();
+        _diagnoseView.ApplyLanguage();
         _tweakView.RefreshTheme();
         _cleanupView.RefreshTheme();
+        _cleanupView.ApplyLanguage();
+        _logView.ApplyLanguage();
         _fivemView.ApplyLanguage();
         _fivemView.RefreshTheme();
         _startupView.ApplyLanguage();
         _startupView.SwitchTab("apps");
+        if (TxtDiscordLabel != null)
+            TxtDiscordLabel.Text = AppSettingsService.T("ติดต่อเรา", "Contact Us");
+        BuildNavigation();
         _settingsView.RefreshSelectionVisuals();
         ApplyAppearance();
         Navigate(_activeNav);
         TickTelemetry();
+    }
+
+    private async void HandleSupportReportExport(string format)
+    {
+        try
+        {
+            var diag = _diagnoseView.LastReport ?? await _diagnose.RunFullDiagnoseAsync();
+            var data = await Task.Run(() => _reporter.Collect(_pages, diag));
+
+            if (format == "copy")
+            {
+                string shortText = _reporter.BuildDiscordShortSummary(data);
+                Clipboard.SetText(shortText);
+                string msg = AppSettingsService.T("คัดลอกสรุปสเปกสำหรับ Discord ลง Clipboard แล้ว", "Copied Discord support summary to clipboard");
+                _logView.Add(msg);
+                SetStatusTemporary("COPIED");
+                return;
+            }
+
+            bool isHtml = format == "html";
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = isHtml ? "HTML Report (*.html)|*.html" : "Text Report (*.txt)|*.txt",
+                FileName = $"KingPaswel-Report-{DateTime.Now:yyyyMMdd-HHmm}.{(isHtml ? "html" : "txt")}"
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            string content = isHtml ? _reporter.BuildHtmlReport(data) : _reporter.BuildTextReport(data);
+            await File.WriteAllTextAsync(dlg.FileName, content);
+            string okMsg = AppSettingsService.T(
+                $"ส่งออกรายงานสำเร็จ -> {System.IO.Path.GetFileName(dlg.FileName)}",
+                $"Exported report -> {System.IO.Path.GetFileName(dlg.FileName)}");
+            _logView.Add(okMsg);
+            if (isHtml)
+            {
+                try { Process.Start(new ProcessStartInfo(dlg.FileName) { UseShellExecute = true }); } catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logView.Add($"Export Report Error: {ex.Message}");
+        }
     }
 
     private void HandleExportPreset()

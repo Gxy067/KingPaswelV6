@@ -22,6 +22,23 @@ public partial class HomeView : UserControl
     {
         InitializeComponent();
         LoadSpark.AccentColor = AppSettingsService.CurrentTheme.Main;
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        TxtBtnBoost.Text = AppSettingsService.T("บูสต์ด่วน", "QUICK BOOST");
+        TxtBtnTweaks.Text = AppSettingsService.T("ปรับจูน", "TWEAKS");
+        TxtBtnDiag.Text = AppSettingsService.T("วิเคราะห์", "DIAGNOSE");
+        TxtBtnBench.Text = AppSettingsService.T("วัดผล", "BENCH");
+        TxtBtnLog.Text = AppSettingsService.T("บันทึก", "LOG");
+        TxtPerfTitle.Text = AppSettingsService.T("ติดตามประสิทธิภาพระบบ", "PERFORMANCE MONITOR");
+        TxtPerfSub.Text = AppSettingsService.T("กราฟการใช้งานระบบย้อนหลัง 60 วินาที", "60-second system utilization curve");
+        TxtTasksTitle.Text = AppSettingsService.T("โปรเซสที่ใช้ CPU สูงสุด", "ACTIVE PROCESSES");
+        BtnProfEsports.Content = AppSettingsService.T("อีสปอร์ต", "ESPORTS");
+        BtnProfBalanced.Content = AppSettingsService.T("สมดุล", "BALANCED");
+        BtnProfReset.Content = AppSettingsService.T("คืนค่าเริ่มต้น", "SAFE RESET");
+        BtnBoostGame.Content = AppSettingsService.T("บูสต์เกม", "BOOST GAME");
     }
 
     public void UpdateTelemetry(TelemetrySnapshot s, int totalTweaksOn)

@@ -10,7 +10,7 @@
             <Grid>
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Windows Bloatware (UWP) Debloater" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                        <TextBlock x:Name="TxtDebloatTitle" Text="Windows Bloatware (UWP) Debloater" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
                         <Border Margin="9,0,0,0" Background="{DynamicResource AmberTintBgBrush}" BorderBrush="{DynamicResource AmberBrush}"
                                 BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
                             <TextBlock Text="APPX SAFE" FontSize="8.5" FontWeight="Bold" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}"/>

@@ -14,10 +14,12 @@ public partial class DiagnoseView : UserControl
     private bool _hasScanned;
 
     public event Action? BackRequested;
+    public event Action? ExportReportRequested;
     public event Action<string>? NavigateRequested;
     public event Action<string>? LogMessage;
     public event Action? StateChanged;
 
+    public DiagnoseReport? LastReport { get; private set; }
     public int LastScore { get; private set; }
     public int FindingCount => _findings.Count;
 
@@ -26,6 +28,22 @@ public partial class DiagnoseView : UserControl
         InitializeComponent();
         _service = service;
         FindingsList.ItemsSource = _findings;
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        TxtDiagEyebrow.Text = AppSettingsService.T("วิเคราะห์สุขภาพระบบ // HEALTH ANALYZER", "SMART DIAGNOSE // HEALTH ANALYZER");
+        TxtDiagTitle.Text = AppSettingsService.T("คะแนนสุขภาพเครื่อง", "System Health Score");
+        BtnBack.Content = AppSettingsService.T("← หน้าหลัก", "← Dashboard");
+        BtnExportRep.Content = AppSettingsService.T("ส่งออกรายงาน", "Export Report");
+        BtnScan.Content = AppSettingsService.T("สแกนใหม่", "Rescan");
+        TxtFindingsHdr.Text = AppSettingsService.T("ผลการวิเคราะห์ (เรียงจากตัวการที่กระทบมากที่สุด)", "Findings (Sorted by Impact)");
+        if (!_hasScanned)
+        {
+            TxtHeadline.Text = AppSettingsService.T("กด 'สแกนใหม่' เพื่อวิเคราะห์ทั้ง 9 มิติของเครื่องของคุณ", "Click 'Rescan' to analyze all 9 performance checks");
+            BtnFixAll.Content = AppSettingsService.T("แก้ไขอัตโนมัติทั้งหมด", "Fix All Recommended");
+        }
     }
 
     public void EnsureScanned()
@@ -52,6 +70,7 @@ public partial class DiagnoseView : UserControl
         try
         {
             var report = await _service.RunFullDiagnoseAsync(prog);
+            LastReport = report;
             _hasScanned = true;
             LastScore = report.Score;
 
@@ -100,6 +119,7 @@ public partial class DiagnoseView : UserControl
     }
 
     private void BtnBack_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke();
+    private void BtnExportRep_Click(object sender, RoutedEventArgs e) => ExportReportRequested?.Invoke();
 
     private async void BtnScan_Click(object sender, RoutedEventArgs e) => await RunScanAsync();
 

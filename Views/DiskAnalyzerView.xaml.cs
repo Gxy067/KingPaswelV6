@@ -18,6 +18,33 @@ public partial class DiskAnalyzerView : UserControl
     {
         InitializeComponent();
         LoadDrives();
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        TxtDiskTitle.Text = AppSettingsService.T("วิเคราะห์พื้นที่ดิสก์", "Disk Space Analyzer");
+        BtnScan.Content = AppSettingsService.T("เริ่มสแกนพื้นที่", "Start Scan");
+        BtnCancel.Content = AppSettingsService.T("หยุด", "Stop");
+        TxtDiskSafety.Text = AppSettingsService.T(
+            "ป้องกันการลบโฟลเดอร์ระบบสำคัญอัตโนมัติ · การลบจะย้ายลงถังขยะ (Recycle Bin) กู้คืนได้",
+            "System folders are protected · Deleted items go safely to Recycle Bin");
+        if (_lastResult == null)
+        {
+            TxtScanStatus.Text = AppSettingsService.T(
+                "เลือกไดรฟ์แล้วกด 'เริ่มสแกนพื้นที่' เพื่อหาโฟลเดอร์และไฟล์ขนาดใหญ่ (ไฟล์ >= 50 MB)",
+                "Select a drive and click 'Start Scan' to locate large folders and files (>= 50 MB)");
+            TxtEmpty.Text = AppSettingsService.T(
+                "ยังไม่มีผลการสแกน — กดปุ่ม 'เริ่มสแกนพื้นที่' ด้านบนเพื่อตรวจสอบพื้นที่ไดรฟ์",
+                "No scan results yet — click 'Start Scan' above to inspect drive usage");
+            BtnShowFolders.Content = AppSettingsService.T("โฟลเดอร์ขนาดใหญ่ (0)", "Large Folders (0)");
+            BtnShowFiles.Content = AppSettingsService.T("ไฟล์ขนาดใหญ่ >= 50 MB (0)", "Large Files >= 50 MB (0)");
+        }
+        else
+        {
+            BtnShowFolders.Content = $"{AppSettingsService.T("โฟลเดอร์ขนาดใหญ่", "Large Folders")} ({_lastResult.TopFolders.Count})";
+            BtnShowFiles.Content = $"{AppSettingsService.T("ไฟล์ขนาดใหญ่ >= 50 MB", "Large Files >= 50 MB")} ({_lastResult.TopFiles.Count})";
+        }
     }
 
     public void RefreshTheme()
