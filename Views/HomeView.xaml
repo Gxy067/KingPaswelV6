@@ -28,10 +28,7 @@
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0" VerticalAlignment="Center">
                         <TextBlock Text="UPTIME" FontSize="10" Foreground="#7D8399" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock x:Name="TxtUptime" Text="0d 0h 0m" Margin="6,0,14,0" FontSize="10" Foreground="#D4D8E5" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock Text="ADAPTER" FontSize="10" Foreground="#7D8399" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock x:Name="TxtNetName" Text="Network" Margin="6,0,0,0" FontSize="10" Foreground="#D4D8E5"
-                                   FontFamily="{StaticResource MonoFont}" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="TxtUptime" Text="0d 0h 0m" Margin="6,0,0,0" FontSize="10" Foreground="#D4D8E5" FontFamily="{StaticResource MonoFont}"/>
                     </StackPanel>
                 </StackPanel>
 

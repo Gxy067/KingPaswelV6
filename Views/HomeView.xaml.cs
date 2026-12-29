@@ -44,7 +44,6 @@ public partial class HomeView : UserControl
     public void UpdateTelemetry(TelemetrySnapshot s, int totalTweaksOn)
     {
         TxtUptime.Text = s.UptimeText;
-        TxtNetName.Text = s.NetName;
 
         // Top Bento Cards (clean — temperatures live exclusively inside the Radar center)
         TxtCpuPct.Text = $"{s.CpuPercent}%";
