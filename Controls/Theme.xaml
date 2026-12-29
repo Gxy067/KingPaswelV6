@@ -52,9 +52,9 @@
         <GradientStop Color="#00FF9F1A" Offset="1"/>
     </RadialGradientBrush>
 
-    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Leelawadee UI, Segoe UI, Tahoma</FontFamily>
-    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Leelawadee UI, Segoe UI, Tahoma</FontFamily>
-    <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Courier New</FontFamily>
+    <FontFamily x:Key="UiFont">/KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">/KingPaswel;component/Assets/Fonts/#Kanit, /KingPaswel;component/Assets/Fonts/#IBM Plex Sans Thai, Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFont">/KingPaswel;component/Assets/Fonts/#JetBrains Mono, Consolas</FontFamily>
 
     <!-- Amber-Gold Glowing Pill Toggle Switch -->
     <Style x:Key="KingPaswelToggle" TargetType="ToggleButton">

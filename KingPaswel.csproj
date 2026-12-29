@@ -12,7 +12,7 @@
     <RootNamespace>KingPaswel</RootNamespace>
     <ApplicationIcon>Assets\kingpaswel.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.4.0</Version>
+    <Version>2.4.1</Version>
     <Product>KingPaswel</Product>
   </PropertyGroup>
 
@@ -24,6 +24,7 @@
   <ItemGroup>
     <Resource Include="Assets\kingpaswel_logo.png" />
     <Resource Include="Assets\kingpaswel.ico" />
+    <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
 </Project>

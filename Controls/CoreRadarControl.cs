@@ -52,9 +52,13 @@ public class CoreRadarControl : FrameworkElement
     public int DiskPercent { get => (int)GetValue(DiskPercentProperty); set => SetValue(DiskPercentProperty, value); }
     public string DiskSubText { get => (string)GetValue(DiskSubTextProperty); set => SetValue(DiskSubTextProperty, value); }
 
-    private static readonly Typeface UiBold = new(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static readonly Typeface UiSemi = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    private static readonly Typeface MonoTf = new(new FontFamily("Cascadia Mono, Consolas, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly FontFamily DisplayFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Kanit");
+    private static readonly FontFamily UiFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#IBM Plex Sans Thai");
+    private static readonly FontFamily MonoFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#JetBrains Mono");
+
+    private static readonly Typeface UiBold = new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static readonly Typeface UiSemi = new(UiFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Typeface MonoTf = new(MonoFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
     protected override void OnRender(DrawingContext dc)
     {
