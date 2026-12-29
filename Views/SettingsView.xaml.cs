@@ -12,6 +12,7 @@ public partial class SettingsView : UserControl
     public event Action? ExportRequested;
     public event Action? ImportRequested;
     public event Action? OpenBackupsRequested;
+    public event Action<bool>? CpuSensorToggled;
     public event Action<string>? LogMessage;
 
     public SettingsView()
@@ -45,6 +46,8 @@ public partial class SettingsView : UserControl
         // Glass & Background controls
         TglGlassMode.IsChecked = cur.GlassModeEnabled;
         TglKeepInTray.IsChecked = cur.KeepRunningInTray;
+        TglCpuSensor.IsChecked = cur.EnableCpuHardwareSensor;
+        BtnInstallPawnIo.Visibility = CpuHardwareTempService.IsPawnIoInstalled() ? Visibility.Collapsed : Visibility.Visible;
         string bs = cur.GlassBlurStyle ?? "blur";
         BtnBlurNone.Style = (Style)FindResource(bs == "none" ? "PrimaryAmberButton" : "DarkGlassButton");
         BtnBlurGlass.Style = (Style)FindResource(bs == "blur" ? "PrimaryAmberButton" : "DarkGlassButton");
@@ -93,6 +96,11 @@ public partial class SettingsView : UserControl
         TxtBgRunSub.Text = AppSettingsService.T(
             "แสดงไอคอน KingPaswel ใน System Tray ตลอดเวลา และย่อลงเบื้องหลังเมื่อกดปิด (X) · คลิกขวาที่ไอคอนเพื่อ Exit",
             "Keep KingPaswel icon in System Tray and minimize to background on close (X) · Right-click tray icon to Exit");
+        TxtCpuSensorHdr.Text = AppSettingsService.T("เซ็นเซอร์อุณหภูมิ CPU ในตัว (LibreHardwareMonitor)", "Embedded CPU Temp Sensor (LibreHardwareMonitor)");
+        TxtCpuSensorSub.Text = AppSettingsService.T(
+            "อ่านอุณหภูมิ CPU จริงมาแสดงตรงกลางวงล้อ · แนะนำปิดเมื่อเล่นเกมที่มี Anti-Cheat เข้ม (เช่น Valorant Vanguard)",
+            "Reads real CPU Package/Core temp into the Radar center · Turn off when playing strict kernel anti-cheat games");
+        BtnInstallPawnIo.Content = AppSettingsService.T("ติดตั้ง PawnIO", "Get PawnIO");
         TxtPresetHdr.Text = AppSettingsService.T("ส่งออก / นำเข้าพรีเซ็ต (.json)", "Export / Import Preset (.json)");
         TxtPresetSub.Text = AppSettingsService.T("บันทึกชุดการตั้งค่าทั้งหมดของคุณเก็บไว้ หรือนำเข้าไฟล์ .json เพื่อแชร์กับเพื่อนได้ทันที", "Save all active tweak selections as JSON or import a shared preset");
         BtnExport.Content = AppSettingsService.T("Export Preset (.json)", "Export Preset (.json)");
@@ -218,6 +226,29 @@ public partial class SettingsView : UserControl
         LogMessage?.Invoke(on
             ? "เปิดโหมดทำงานเบื้องหลังใน System Tray เมื่อกดปิด (X)"
             : "ปิดโหมดย่อลง Tray (กด X จะปิดโปรแกรมทันที)");
+    }
+
+    public void SetCpuSensorStatus(string status) => TxtCpuSensorStatus.Text = status;
+
+    private void TglCpuSensor_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        bool on = TglCpuSensor.IsChecked == true;
+        AppSettingsService.Current.EnableCpuHardwareSensor = on;
+        AppSettingsService.Save();
+        CpuSensorToggled?.Invoke(on);
+        LogMessage?.Invoke(on
+            ? AppSettingsService.T("เปิดเซ็นเซอร์อุณหภูมิ CPU (LibreHardwareMonitor) แล้ว", "Enabled embedded CPU temp sensor")
+            : AppSettingsService.T("ปิดเซ็นเซอร์อุณหภูมิ CPU แล้ว (ปลอดภัยสูงสุดสำหรับ Anti-Cheat)", "Disabled embedded CPU temp sensor"));
+    }
+
+    private void BtnInstallPawnIo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://pawnio.eu/") { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private void BtnExport_Click(object sender, RoutedEventArgs e) => ExportRequested?.Invoke();

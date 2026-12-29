@@ -124,6 +124,12 @@ public partial class MainWindow : Window
         _settingsView.LogMessage += msg => _logView.Add(msg);
         _settingsView.ExportRequested += HandleExportPreset;
         _settingsView.ImportRequested += HandleImportPreset;
+        _settingsView.CpuSensorToggled += on =>
+        {
+            _telemetry.SetCpuHardwareSensorEnabled(on);
+            TickTelemetry();
+            _settingsView.SetCpuSensorStatus(_telemetry.CpuSensorStatus);
+        };
         _settingsView.OpenBackupsRequested += () =>
         {
             Navigate("cleanup");
@@ -158,7 +164,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.3.2 initialized");
+        _logView.Add("KingPaswel v3.4.0 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -213,7 +219,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.3.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.4.0 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -323,8 +329,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.4.0", "3.3.2") && !UpdateService.IsNewerVersion("v3.3.1", "3.3.2") && !UpdateService.IsNewerVersion("3.3.2", "3.3.2");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.4.0 > 3.3.2, v3.3.1 <= 3.3.2");
+        bool semverOk = UpdateService.IsNewerVersion("v3.5.0", "3.4.0") && !UpdateService.IsNewerVersion("v3.3.2", "3.4.0") && !UpdateService.IsNewerVersion("3.4.0", "3.4.0");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.5.0 > 3.4.0, v3.3.2 <= 3.4.0");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -559,6 +565,14 @@ public partial class MainWindow : Window
         bool hNull = _homeView.RadarHoveredSector == null;
         Check("Interactive Radar Hover [Center Focus]", hGpu && hCpu && hNull, "GPU -> CPU -> SYSTEM LOAD");
 
+        // 39. Verify Embedded CPU Hardware Sensor (LibreHardwareMonitorLib + Toggle)
+        bool prevSensor = AppSettingsService.Current.EnableCpuHardwareSensor;
+        _telemetry.SetCpuHardwareSensorEnabled(false);
+        string offStatus = _telemetry.CpuSensorStatus;
+        _telemetry.SetCpuHardwareSensorEnabled(prevSensor);
+        Check("CPU Hardware Sensor [LHM + Toggle]", !string.IsNullOrEmpty(offStatus),
+            $"PawnIO={CpuHardwareTempService.IsPawnIoInstalled()}, Status={_telemetry.CpuSensorStatus}");
+
         lines.Add(new string('-', 72));
         lines.Add($"SUMMARY: {passed} PASSED, {failed} FAILED (Total: {passed + failed})");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(reportPath)!);
@@ -650,6 +664,7 @@ public partial class MainWindow : Window
         int totalOn = _pages.Sum(p => p.TotalApplied);
         _homeView.UpdateTelemetry(snap, totalOn);
         _cleanupView.UpdateMemory(snap);
+        _settingsView.SetCpuSensorStatus(_telemetry.CpuSensorStatus);
         _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
 
         // Scan for running games every 4 seconds

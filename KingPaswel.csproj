@@ -13,13 +13,17 @@
     <ApplicationIcon>Assets\kingpaswel.ico</ApplicationIcon>
     <ApplicationManifest Condition="'$(UseTestManifest)' != 'true'">app.manifest</ApplicationManifest>
     <ApplicationManifest Condition="'$(UseTestManifest)' == 'true'">app.test.manifest</ApplicationManifest>
-    <Version>3.3.2</Version>
+    <Version>3.4.0</Version>
     <Product>KingPaswel</Product>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
 
   <ItemGroup>

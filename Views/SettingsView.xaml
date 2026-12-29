@@ -230,6 +230,31 @@
                 </Grid>
             </Border>
 
+            <!-- 4C. EMBEDDED CPU TEMPERATURE SENSOR (LibreHardwareMonitor / PawnIO) -->
+            <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
+                    CornerRadius="16" Padding="20,16" Margin="0,0,0,14">
+                <Grid>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="TxtCpuSensorHdr" Text="เซ็นเซอร์อุณหภูมิ CPU ในตัว (LibreHardwareMonitor)" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF"/>
+                            <Border Margin="9,0,0,0" Background="#2B210B" BorderBrush="#F59E0B"
+                                    BorderThickness="0.7" CornerRadius="5" Padding="6,1" VerticalAlignment="Center">
+                                <TextBlock Text="PAWNIO" FontSize="8.5" FontWeight="Bold" Foreground="#FBBF24" FontFamily="{StaticResource MonoFont}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtCpuSensorSub" Text="อ่านอุณหภูมิ CPU จริงมาแสดงตรงกลางวงล้อ · แนะนำปิดเมื่อเล่นเกมที่มี Anti-Cheat เข้ม (เช่น Valorant Vanguard)"
+                                   FontSize="12" Foreground="#989FB5" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="TxtCpuSensorStatus" Text="กำลังตรวจสอบสถานะเซ็นเซอร์..."
+                                   FontSize="11" Foreground="{DynamicResource AmberLightBrush}" FontFamily="{StaticResource MonoFont}" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button x:Name="BtnInstallPawnIo" Content="ติดตั้ง PawnIO" Style="{StaticResource DarkGlassButton}"
+                                Height="30" Padding="11,0" FontSize="10.5" Margin="0,0,12,0" Visibility="Collapsed" Click="BtnInstallPawnIo_Click"/>
+                        <ToggleButton x:Name="TglCpuSensor" Style="{StaticResource KingPaswelToggle}" Click="TglCpuSensor_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- 5. EXPORT / IMPORT PRESET (.json) & BACKUP SHORTCUT -->
             <Border ctrl:HoverFx.Mode="card" Background="#0F1016" BorderBrush="#242736" BorderThickness="1"
                     CornerRadius="16" Padding="20,16">

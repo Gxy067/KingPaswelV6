@@ -69,6 +69,10 @@ public sealed class ThermalAndPerfService : IDisposable
     private string _wmiTempSource = "";
     private bool _wmiBusy;
     private DateTime _lastWmiPoll = DateTime.MinValue;
+    private readonly CpuHardwareTempService _lhmCpu = new(AppSettingsService.Current.EnableCpuHardwareSensor);
+
+    public string CpuSensorStatus => _lhmCpu.StatusText;
+    public void SetHardwareSensorEnabled(bool enabled) => _lhmCpu.SetEnabled(enabled);
 
     public ThermalAndPerfService()
     {
@@ -174,7 +178,19 @@ public sealed class ThermalAndPerfService : IDisposable
             });
         }
 
-        // Prefer accurate LHM/OHM CPU Package sensor if available, else PDH ACPI, else WMI MSAcpi
+        // 0. Preferred: Embedded LibreHardwareMonitorLib (PawnIO) when user toggle is ON
+        if (AppSettingsService.Current.EnableCpuHardwareSensor)
+        {
+            var (lt, ls) = _lhmCpu.Sample();
+            if (lt.HasValue)
+            {
+                m.CpuTempC = lt;
+                m.CpuTempSource = ls;
+                return m;
+            }
+        }
+
+        // Prefer accurate external LHM/OHM CPU Package sensor if available, else PDH ACPI, else WMI MSAcpi
         if (_wmiTempC.HasValue && (_wmiTempSource == "LibreHW" || _wmiTempSource == "OpenHW" || !m.CpuTempC.HasValue))
         {
             m.CpuTempC = _wmiTempC;
@@ -278,6 +294,7 @@ public sealed class ThermalAndPerfService : IDisposable
 
     public void Dispose()
     {
+        _lhmCpu.Dispose();
         if (_query != IntPtr.Zero)
         {
             try { PdhCloseQuery(_query); } catch { }

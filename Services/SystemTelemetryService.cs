@@ -22,6 +22,7 @@ public class TelemetrySnapshot
     public int Threads { get; set; }
     public double ClockGhz { get; set; }
     public int? CpuTempC { get; set; }
+    public string CpuTempSource { get; set; } = "";
     public int CpuPerfPercent { get; set; } = 100;
     public string ThrottleState { get; set; } = "OK"; // OK | WARM | HOT | THROTTLE
     public string ThrottleReason { get; set; } = "";
@@ -112,6 +113,8 @@ public class SystemTelemetryService
     private readonly ThermalAndPerfService _thermal = new();
 
     public string CurrentPowerPlanName => _powerPlan;
+    public string CpuSensorStatus => _thermal.CpuSensorStatus;
+    public void SetCpuHardwareSensorEnabled(bool enabled) => _thermal.SetHardwareSensorEnabled(enabled);
 
     public bool IsTimerForced => _timerForced;
 
@@ -419,6 +422,7 @@ public class SystemTelemetryService
         // Live CPU Temperature & Performance % / Effective Clock / Throttle detection
         var tp = _thermal.Sample();
         snap.CpuTempC = tp.CpuTempC.HasValue ? (int)Math.Round(tp.CpuTempC.Value) : null;
+        snap.CpuTempSource = tp.CpuTempSource;
         snap.CpuPerfPercent = tp.CpuPerfPercent;
         if (tp.HasPerfCounter)
             snap.ClockGhz = Math.Round(_baseGhz * (tp.CpuPerfPercent / 100.0), 2);
