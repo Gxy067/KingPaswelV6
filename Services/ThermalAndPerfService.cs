@@ -5,14 +5,19 @@ namespace KingPaswel.Services;
 public sealed class ThermalPerfMetrics
 {
     public double? CpuTempC { get; set; }
+    public string CpuTempSource { get; set; } = "";
     public int CpuPerfPercent { get; set; } = 100;
     public bool HasPerfCounter { get; set; }
     public bool HardwareThrottleFlag { get; set; }
 }
 
 /// <summary>
-/// Zero-dependency native PDH reader for live CPU Performance %, High-Precision ACPI Thermal Zone Temp (0.1°C),
-/// and native hardware Throttle Reasons — zero external software or kernel drivers required.
+/// Zero-dependency native PDH + passive WMI reader for live CPU Performance %, CPU Temperature,
+/// and hardware Throttle Reasons — zero external kernel drivers bundled.
+/// Sources checked in order:
+///   1) Windows PDH Thermal Zone (High Precision 0.1°C &amp; standard Temperature)
+///   2) Optional already-running LibreHardwareMonitor / OpenHardwareMonitor WMI sensors
+///   3) Elevated WMI MSAcpi_ThermalZoneTemperature (skips BIOS-frozen 25.0°C placeholders)
 /// </summary>
 public sealed class ThermalAndPerfService : IDisposable
 {
@@ -59,6 +64,12 @@ public sealed class ThermalAndPerfService : IDisposable
     private bool _ready;
     private bool _primed;
 
+    // Background passive WMI fallback (for MSAcpi / LHM / OHM)
+    private double? _wmiTempC;
+    private string _wmiTempSource = "";
+    private bool _wmiBusy;
+    private DateTime _lastWmiPoll = DateTime.MinValue;
+
     public ThermalAndPerfService()
     {
         try
@@ -81,64 +92,161 @@ public sealed class ThermalAndPerfService : IDisposable
     public ThermalPerfMetrics Sample()
     {
         var m = new ThermalPerfMetrics();
-        if (!_ready || _query == IntPtr.Zero) return m;
-
-        try
+        if (_ready && _query != IntPtr.Zero)
         {
-            if (PdhCollectQueryData(_query) != 0 || !_primed) return m;
-
-            if (_perfCounter != IntPtr.Zero &&
-                PdhGetFormattedCounterValue(_perfCounter, PDH_FMT_DOUBLE, out _, out var perfVal) == 0 &&
-                perfVal.CStatus == 0 && perfVal.DoubleValue > 0 && !double.IsNaN(perfVal.DoubleValue))
+            try
             {
-                m.HasPerfCounter = true;
-                m.CpuPerfPercent = (int)Math.Clamp(Math.Round(perfVal.DoubleValue), 10, 250);
-            }
-
-            // 1. Prefer High Precision Temperature (tenths of Kelvin -> 0.1°C resolution)
-            double maxC = 0;
-            if (_hpTempCounter != IntPtr.Zero)
-            {
-                foreach (var val in ReadCounterArray(_hpTempCounter))
+                if (PdhCollectQueryData(_query) == 0 && _primed)
                 {
-                    if (val < 2000 || val > 4200 || double.IsNaN(val)) continue;
-                    double c = (val / 10.0) - 273.15;
-                    // Skip placeholder/frozen ACPI 25.0°C (298K / 2982) reported by laptops with locked BIOS thermal zones
-                    if (c >= 24.5 && c <= 25.5) continue;
-                    if (c >= 28 && c <= 125 && c > maxC)
-                        maxC = c;
-                }
-            }
-
-            // 2. Fallback to whole-Kelvin Temperature counter
-            if (maxC < 28 && _tempCounter != IntPtr.Zero)
-            {
-                foreach (var val in ReadCounterArray(_tempCounter))
-                {
-                    if (val < 200 || val > 420 || double.IsNaN(val)) continue;
-                    double c = val - 273.15;
-                    if (c >= 24.5 && c <= 25.5) continue;
-                    if (c >= 28 && c <= 125 && c > maxC)
-                        maxC = c;
-                }
-            }
-            if (maxC >= 28) m.CpuTempC = Math.Round(maxC, 1);
-
-            // 3. Hardware Throttle Reasons (> 0 indicates active ACPI thermal throttling)
-            if (_throttleCounter != IntPtr.Zero)
-            {
-                foreach (var val in ReadCounterArray(_throttleCounter))
-                {
-                    if (val > 0 && !double.IsNaN(val))
+                    if (_perfCounter != IntPtr.Zero &&
+                        PdhGetFormattedCounterValue(_perfCounter, PDH_FMT_DOUBLE, out _, out var perfVal) == 0 &&
+                        perfVal.CStatus == 0 && perfVal.DoubleValue > 0 && !double.IsNaN(perfVal.DoubleValue))
                     {
-                        m.HardwareThrottleFlag = true;
-                        break;
+                        m.HasPerfCounter = true;
+                        m.CpuPerfPercent = (int)Math.Clamp(Math.Round(perfVal.DoubleValue), 10, 250);
+                    }
+
+                    // 1. Prefer High Precision Temperature (tenths of Kelvin -> 0.1°C resolution)
+                    double maxC = 0;
+                    if (_hpTempCounter != IntPtr.Zero)
+                    {
+                        foreach (var val in ReadCounterArray(_hpTempCounter))
+                        {
+                            if (val < 2000 || val > 4200 || double.IsNaN(val)) continue;
+                            double c = (val / 10.0) - 273.15;
+                            // Skip placeholder/frozen ACPI 25.0°C (298K / 2982) reported by locked BIOS thermal zones
+                            if (c >= 24.5 && c <= 25.5) continue;
+                            if (c >= 28 && c <= 125 && c > maxC)
+                                maxC = c;
+                        }
+                    }
+
+                    // 2. Fallback to whole-Kelvin Temperature counter
+                    if (maxC < 28 && _tempCounter != IntPtr.Zero)
+                    {
+                        foreach (var val in ReadCounterArray(_tempCounter))
+                        {
+                            if (val < 200 || val > 420 || double.IsNaN(val)) continue;
+                            double c = val - 273.15;
+                            if (c >= 24.5 && c <= 25.5) continue;
+                            if (c >= 28 && c <= 125 && c > maxC)
+                                maxC = c;
+                        }
+                    }
+                    if (maxC >= 28)
+                    {
+                        m.CpuTempC = Math.Round(maxC, 1);
+                        m.CpuTempSource = "PDH ACPI";
+                    }
+
+                    // 3. Hardware Throttle Reasons (> 0 indicates active ACPI thermal throttling)
+                    if (_throttleCounter != IntPtr.Zero)
+                    {
+                        foreach (var val in ReadCounterArray(_throttleCounter))
+                        {
+                            if (val > 0 && !double.IsNaN(val))
+                            {
+                                m.HardwareThrottleFlag = true;
+                                break;
+                            }
+                        }
                     }
                 }
             }
+            catch { }
+        }
+
+        // Trigger passive WMI poll every 4 seconds (for LibreHardwareMonitor / OpenHardwareMonitor / elevated MSAcpi)
+        if (!_wmiBusy && (DateTime.UtcNow - _lastWmiPoll).TotalSeconds >= 4)
+        {
+            _wmiBusy = true;
+            _lastWmiPoll = DateTime.UtcNow;
+            Task.Run(() =>
+            {
+                try
+                {
+                    var (wt, ws) = TryReadWmiCpuTemp();
+                    _wmiTempC = wt;
+                    _wmiTempSource = ws;
+                }
+                catch { }
+                finally { _wmiBusy = false; }
+            });
+        }
+
+        // Prefer accurate LHM/OHM CPU Package sensor if available, else PDH ACPI, else WMI MSAcpi
+        if (_wmiTempC.HasValue && (_wmiTempSource == "LibreHW" || _wmiTempSource == "OpenHW" || !m.CpuTempC.HasValue))
+        {
+            m.CpuTempC = _wmiTempC;
+            m.CpuTempSource = _wmiTempSource;
+        }
+
+        return m;
+    }
+
+    private static (double? tempC, string source) TryReadWmiCpuTemp()
+    {
+        var locatorType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
+        if (locatorType == null) return (null, "");
+
+        dynamic? locator = Activator.CreateInstance(locatorType);
+        if (locator == null) return (null, "");
+
+        // 1. Check already-running LibreHardwareMonitor / OpenHardwareMonitor (exact Intel/AMD CPU Package MSR temp)
+        foreach (var (ns, label) in new[]
+                 {
+                     (@"root\LibreHardwareMonitor", "LibreHW"),
+                     (@"root\OpenHardwareMonitor", "OpenHW")
+                 })
+        {
+            try
+            {
+                dynamic svc = locator.ConnectServer(".", ns);
+                dynamic rows = svc.ExecQuery("SELECT Name, Value FROM Sensor WHERE SensorType='Temperature'");
+                double pkgTemp = 0, anyCpuTemp = 0;
+                foreach (dynamic row in rows)
+                {
+                    string name = Convert.ToString(row.Name) ?? "";
+                    double val = Convert.ToDouble(row.Value);
+                    if (val < 20 || val > 125 || double.IsNaN(val)) continue;
+                    if (name.Contains("CPU Package", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Tctl", StringComparison.OrdinalIgnoreCase) ||
+                        name.Contains("Tdie", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (val > pkgTemp) pkgTemp = val;
+                    }
+                    else if (name.Contains("CPU", StringComparison.OrdinalIgnoreCase) ||
+                             name.Contains("Core", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (val > anyCpuTemp) anyCpuTemp = val;
+                    }
+                }
+                double best = pkgTemp > 0 ? pkgTemp : anyCpuTemp;
+                if (best >= 20) return (Math.Round(best, 1), label);
+            }
+            catch { }
+        }
+
+        // 2. Fallback to elevated root\wmi MSAcpi_ThermalZoneTemperature (skips frozen 25.0°C)
+        try
+        {
+            dynamic svc = locator.ConnectServer(".", @"root\wmi");
+            dynamic rows = svc.ExecQuery("SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+            double maxC = 0;
+            foreach (dynamic row in rows)
+            {
+                double raw = Convert.ToDouble(row.CurrentTemperature);
+                if (raw < 2000 || raw > 4200 || double.IsNaN(raw)) continue;
+                double c = (raw / 10.0) - 273.15;
+                if (c >= 24.5 && c <= 25.5) continue;
+                if (c >= 28 && c <= 125 && c > maxC)
+                    maxC = c;
+            }
+            if (maxC >= 28) return (Math.Round(maxC, 1), "WMI ACPI");
         }
         catch { }
-        return m;
+
+        return (null, "");
     }
 
     private static List<double> ReadCounterArray(IntPtr counter)

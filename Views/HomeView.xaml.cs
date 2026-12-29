@@ -46,13 +46,10 @@ public partial class HomeView : UserControl
         TxtUptime.Text = s.UptimeText;
         TxtNetName.Text = s.NetName;
 
-        // Top Bento Cards
+        // Top Bento Cards (clean — temperatures live exclusively inside the Radar center)
         TxtCpuPct.Text = $"{s.CpuPercent}%";
         TxtCpuName.Text = s.CpuName;
         TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.00}GHz";
-        TxtCpuTemp.Text = s.CpuTempC.HasValue ? $"{s.CpuTempC.Value}°C" : "";
-        TxtCpuTemp.Visibility = s.CpuTempC.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        TxtCpuTemp.Foreground = TempBrush(s.CpuTempC);
         BarCpu.Value = s.CpuPercent;
 
         TxtRamPct.Text = $"{s.RamPercent}%";
@@ -62,12 +59,8 @@ public partial class HomeView : UserControl
 
         TxtGpuPct.Text = $"{s.GpuPercent}%";
         TxtGpuVram.Text = $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
-        TxtGpuTemp.Visibility = Visibility.Collapsed;
         TxtGpuName.Text = s.GpuName;
         BarGpu.Value = s.GpuPercent;
-
-        // Thermal & Throttle Status Pill (hidden in normal state; shown only on critical throttle warning)
-        UpdateThermalBadge(s);
 
         string freeTxt = s.DiskFreeGb < 10 ? $"{s.DiskFreeGb:0.0} GB free" : $"{s.DiskFreeGb:0} GB free";
         TxtDiskPct.Text = $"{s.DiskPercent}%";
@@ -79,6 +72,7 @@ public partial class HomeView : UserControl
         Radar.TotalPercent = s.TotalSystemPercent;
         Radar.CpuPercent = s.CpuPercent;
         Radar.CpuSubText = $"{s.Threads}T | {s.ClockGhz:0.00} GHz";
+        Radar.CpuTempC = s.CpuTempC;
         Radar.RamPercent = s.RamPercent;
         Radar.RamSubText = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
         Radar.GpuPercent = s.GpuPercent;
@@ -136,46 +130,6 @@ public partial class HomeView : UserControl
     public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;
     public void SimulateRadarHover(string? sector) => Radar.SetHoveredSectorForTest(sector, instant: true);
     public string? RadarHoveredSector => Radar.HoveredSector;
-
-    private static System.Windows.Media.SolidColorBrush TempBrush(int? tempC)
-    {
-        if (!tempC.HasValue) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
-        if (tempC.Value >= 90) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
-        if (tempC.Value >= 80) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(251, 146, 60));
-        if (tempC.Value >= 68) return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(250, 204, 21));
-        return new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(74, 222, 128));
-    }
-
-    private void UpdateThermalBadge(TelemetrySnapshot s)
-    {
-        // Only show top badge when actively throttling or critically hot; normal GPU °C lives inside the Radar center
-        if (s.ThrottleState != "THROTTLE" && s.ThrottleState != "HOT")
-        {
-            ThermalBadge.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        ThermalBadge.Visibility = Visibility.Visible;
-        var (bg, bd, fg, txt) = s.ThrottleState == "THROTTLE"
-            ? (
-                System.Windows.Media.Color.FromRgb(0x3B, 0x11, 0x11),
-                System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44),
-                System.Windows.Media.Color.FromRgb(0xFC, 0xA5, 0xA5),
-                "⚠ THROTTLE")
-            : (
-                System.Windows.Media.Color.FromRgb(0x33, 0x1D, 0x0A),
-                System.Windows.Media.Color.FromRgb(0xF9, 0x73, 0x16),
-                System.Windows.Media.Color.FromRgb(0xFD, 0xBA, 0x74),
-                $"HOT {Math.Max(s.CpuTempC ?? 0, s.GpuTempC ?? 0)}°C");
-
-        ThermalBadge.Background = new System.Windows.Media.SolidColorBrush(bg);
-        ThermalBadge.BorderBrush = new System.Windows.Media.SolidColorBrush(bd);
-        TxtThermalBadge.Foreground = new System.Windows.Media.SolidColorBrush(fg);
-        TxtThermalBadge.Text = txt;
-        ThermalBadge.ToolTip = string.IsNullOrEmpty(s.GpuTempSource)
-            ? s.ThrottleReason
-            : $"{s.ThrottleReason} | GPU Sensor: {s.GpuTempSource}";
-    }
 
     private void BtnBoost_Click(object sender, RoutedEventArgs e) => BoostRequested?.Invoke();
     private void BtnTweaks_Click(object sender, RoutedEventArgs e) => TweaksRequested?.Invoke();

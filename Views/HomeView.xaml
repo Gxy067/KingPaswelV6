@@ -30,13 +30,8 @@
                         <TextBlock Text="UPTIME" FontSize="10" Foreground="#7D8399" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtUptime" Text="0d 0h 0m" Margin="6,0,14,0" FontSize="10" Foreground="#D4D8E5" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock Text="ADAPTER" FontSize="10" Foreground="#7D8399" FontFamily="{StaticResource MonoFont}"/>
-                        <TextBlock x:Name="TxtNetName" Text="Network" Margin="6,0,12,0" FontSize="10" Foreground="#D4D8E5"
-                                   FontFamily="{StaticResource MonoFont}" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
-                        <Border x:Name="ThermalBadge" Visibility="Collapsed" Background="#13251B" BorderBrush="#22C55E" BorderThickness="0.8"
-                                CornerRadius="6" Padding="7,1.5" VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtThermalBadge" Text="TEMP OK" FontSize="9" FontWeight="Bold"
-                                       Foreground="#4ADE80" FontFamily="{StaticResource MonoFont}"/>
-                        </Border>
+                        <TextBlock x:Name="TxtNetName" Text="Network" Margin="6,0,0,0" FontSize="10" Foreground="#D4D8E5"
+                                   FontFamily="{StaticResource MonoFont}" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -131,11 +126,7 @@
                         <TextBlock Text="PROCESSOR" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtCpuThreads" Text="4T" FontSize="10" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
                     </Grid>
-                    <Grid Margin="0,3,0,1">
-                        <TextBlock x:Name="TxtCpuPct" Text="0%" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{DynamicResource DisplayFont}"/>
-                        <TextBlock x:Name="TxtCpuTemp" Text="" FontSize="11.5" FontWeight="Bold" Foreground="#4ADE80"
-                                   FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
+                    <TextBlock x:Name="TxtCpuPct" Text="0%" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,3,0,1" FontFamily="{DynamicResource DisplayFont}"/>
                     <TextBlock x:Name="TxtCpuName" Text="CPU" FontSize="11" Foreground="#A4AABF" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                     <ProgressBar x:Name="BarCpu" Style="{StaticResource AmberProgress}" Value="0"/>
                 </StackPanel>
@@ -161,11 +152,7 @@
                         <TextBlock Text="GRAPHICS" FontSize="10" FontWeight="SemiBold" Foreground="#CBD5E1" FontFamily="{StaticResource MonoFont}"/>
                         <TextBlock x:Name="TxtGpuVram" Text="GPU" FontSize="10" Foreground="#7A8096" FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right"/>
                     </Grid>
-                    <Grid Margin="0,3,0,1">
-                        <TextBlock x:Name="TxtGpuPct" Text="0%" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" FontFamily="{DynamicResource DisplayFont}"/>
-                        <TextBlock x:Name="TxtGpuTemp" Text="" Visibility="Collapsed" FontSize="11.5" FontWeight="Bold" Foreground="#4ADE80"
-                                   FontFamily="{StaticResource MonoFont}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
+                    <TextBlock x:Name="TxtGpuPct" Text="0%" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" Margin="0,3,0,1" FontFamily="{DynamicResource DisplayFont}"/>
                     <TextBlock x:Name="TxtGpuName" Text="GPU" FontSize="11" Foreground="#A4AABF" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                     <ProgressBar x:Name="BarGpu" Style="{StaticResource CoolWhiteProgress}" Value="0"/>
                 </StackPanel>

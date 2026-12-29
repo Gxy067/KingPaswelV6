@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.3.1 initialized");
+        _logView.Add("KingPaswel v3.3.2 initialized");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -213,7 +213,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.3.1 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.3.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -323,8 +323,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.4.0", "3.3.1") && !UpdateService.IsNewerVersion("v3.3.0", "3.3.1") && !UpdateService.IsNewerVersion("3.3.1", "3.3.1");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.4.0 > 3.3.1, v3.3.0 <= 3.3.1");
+        bool semverOk = UpdateService.IsNewerVersion("v3.4.0", "3.3.2") && !UpdateService.IsNewerVersion("v3.3.1", "3.3.2") && !UpdateService.IsNewerVersion("3.3.2", "3.3.2");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.4.0 > 3.3.2, v3.3.1 <= 3.3.2");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");

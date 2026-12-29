@@ -40,6 +40,10 @@ public class CoreRadarControl : FrameworkElement
         DependencyProperty.Register(nameof(GpuTempC), typeof(int?), typeof(CoreRadarControl),
             new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty CpuTempCProperty =
+        DependencyProperty.Register(nameof(CpuTempC), typeof(int?), typeof(CoreRadarControl),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty DiskPercentProperty =
         DependencyProperty.Register(nameof(DiskPercent), typeof(int), typeof(CoreRadarControl),
             new FrameworkPropertyMetadata(0, OnValueChanged));
@@ -56,6 +60,7 @@ public class CoreRadarControl : FrameworkElement
     public int GpuPercent { get => (int)GetValue(GpuPercentProperty); set => SetValue(GpuPercentProperty, value); }
     public string GpuSubText { get => (string)GetValue(GpuSubTextProperty); set => SetValue(GpuSubTextProperty, value); }
     public int? GpuTempC { get => (int?)GetValue(GpuTempCProperty); set => SetValue(GpuTempCProperty, value); }
+    public int? CpuTempC { get => (int?)GetValue(CpuTempCProperty); set => SetValue(CpuTempCProperty, value); }
     public int DiskPercent { get => (int)GetValue(DiskPercentProperty); set => SetValue(DiskPercentProperty, value); }
     public string DiskSubText { get => (string)GetValue(DiskSubTextProperty); set => SetValue(DiskSubTextProperty, value); }
 
@@ -341,7 +346,7 @@ public class CoreRadarControl : FrameworkElement
         dc.PushOpacity(_centerFade);
         dc.PushTransform(new ScaleTransform(_centerScale, _centerScale, cx, cy));
 
-        double pctYOffset = (_hoveredSector != null || GpuTempC.HasValue) ? 0.73 : 0.66;
+        double pctYOffset = (_hoveredSector != null || GpuTempC.HasValue || CpuTempC.HasValue) ? 0.74 : 0.66;
         var pctFt = new FormattedText($"{displayPct}%", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             UiBold, Math.Max(26, size * 0.145), new SolidColorBrush(_hoveredSector != null ? focusLight : Colors.White), dpi);
         dc.DrawText(pctFt, new Point(cx - pctFt.Width / 2.0, cy - pctFt.Height * pctYOffset));
@@ -349,7 +354,7 @@ public class CoreRadarControl : FrameworkElement
         // Focus badge pill under percentage
         var pillW = size * (_hoveredSector != null ? 0.30 : 0.28);
         var pillH = size * 0.056;
-        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.044, pillW, pillH);
+        var pillRect = new Rect(cx - pillW / 2.0, cy + size * 0.042, pillW, pillH);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb((byte)(40 + anyHover * 25), focusAccent.R, focusAccent.G, focusAccent.B)),
             new Pen(new SolidColorBrush(Color.FromArgb((byte)(145 + anyHover * 65), focusAccent.R, focusAccent.G, focusAccent.B)), 1.0),
             pillRect, pillH / 2.0, pillH / 2.0);
@@ -358,17 +363,44 @@ public class CoreRadarControl : FrameworkElement
             MonoTf, Math.Max(8, size * 0.022), new SolidColorBrush(focusLight), dpi);
         dc.DrawText(loadFt, new Point(cx - loadFt.Width / 2.0, pillRect.Y + (pillH - loadFt.Height) / 2.0));
 
-        // Bottom line inside center core: GPU temperature badge (on default / GPU hover) or quadrant subtitle
-        if (_hoveredSector == null && GpuTempC.HasValue)
+        // Bottom line inside center core: CPU & GPU temperatures (default / hover)
+        if (_hoveredSector == null && (CpuTempC.HasValue || GpuTempC.HasValue))
         {
-            DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.017, size, dpi, GpuTempC.Value, $"GPU {GpuTempC.Value}°C");
+            if (CpuTempC.HasValue && GpuTempC.HasValue)
+            {
+                DrawCenterDualTempBadge(dc, cx, pillRect.Bottom + size * 0.017, size, dpi, CpuTempC.Value, GpuTempC.Value);
+            }
+            else if (CpuTempC.HasValue)
+            {
+                DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.017, size, dpi, CpuTempC.Value, $"CPU {CpuTempC.Value}°C");
+            }
+            else if (GpuTempC.HasValue)
+            {
+                DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.017, size, dpi, GpuTempC.Value, $"GPU {GpuTempC.Value}°C");
+            }
+        }
+        else if (_hoveredSector == "cpu")
+        {
+            var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                MonoTf, Math.Max(7.5, size * 0.019), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+            dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.012));
+            if (CpuTempC.HasValue)
+            {
+                DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.047, size, dpi, CpuTempC.Value, $"CPU {CpuTempC.Value}°C");
+            }
+            else
+            {
+                var naFt = new FormattedText("CPU TEMP N/A (BIOS)", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    MonoTf, Math.Max(6.5, size * 0.0155), new SolidColorBrush(Color.FromRgb(138, 145, 166)), dpi);
+                dc.DrawText(naFt, new Point(cx - naFt.Width / 2.0, pillRect.Bottom + size * 0.048));
+            }
         }
         else if (_hoveredSector == "gpu" && GpuTempC.HasValue)
         {
             var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 MonoTf, Math.Max(7.5, size * 0.019), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
             dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.012));
-            DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.047, size, dpi, GpuTempC.Value, $"{GpuTempC.Value}°C");
+            DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.047, size, dpi, GpuTempC.Value, $"GPU {GpuTempC.Value}°C");
         }
         else if (!string.IsNullOrEmpty(focusSub))
         {
@@ -381,12 +413,46 @@ public class CoreRadarControl : FrameworkElement
         dc.Pop();
     }
 
+    private static Color TempColor(int tempC) =>
+        tempC >= 90 ? Color.FromRgb(248, 113, 113)
+      : tempC >= 80 ? Color.FromRgb(251, 146, 60)
+      : tempC >= 68 ? Color.FromRgb(250, 204, 21)
+      : Color.FromRgb(74, 222, 128);
+
+    private static void DrawCenterDualTempBadge(DrawingContext dc, double cx, double y, double size, double dpi, int cpuC, int gpuC)
+    {
+        Color cc = TempColor(cpuC);
+        Color gc = TempColor(gpuC);
+        double fontSize = Math.Max(7.5, size * 0.0195);
+        var ftCpu = new FormattedText($"CPU {cpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(cc), dpi);
+        var ftSep = new FormattedText("·", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(Color.FromRgb(108, 114, 136)), dpi);
+        var ftGpu = new FormattedText($"GPU {gpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(gc), dpi);
+
+        double dotSize = size * 0.010;
+        double dGap = size * 0.008;
+        double sGap = size * 0.013;
+        double totalW = dotSize + dGap + ftCpu.Width + sGap + ftSep.Width + sGap + dotSize + dGap + ftGpu.Width;
+        double x = cx - totalW / 2.0;
+
+        var d1 = new Point(x + dotSize / 2.0, y + ftCpu.Height / 2.0);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, cc.R, cc.G, cc.B)), null, d1, dotSize * 0.9, dotSize * 0.9);
+        dc.DrawEllipse(new SolidColorBrush(cc), null, d1, dotSize * 0.45, dotSize * 0.45);
+        x += dotSize + dGap;
+        dc.DrawText(ftCpu, new Point(x, y));
+        x += ftCpu.Width + sGap;
+        dc.DrawText(ftSep, new Point(x, y));
+        x += ftSep.Width + sGap;
+
+        var d2 = new Point(x + dotSize / 2.0, y + ftGpu.Height / 2.0);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, gc.R, gc.G, gc.B)), null, d2, dotSize * 0.9, dotSize * 0.9);
+        dc.DrawEllipse(new SolidColorBrush(gc), null, d2, dotSize * 0.45, dotSize * 0.45);
+        x += dotSize + dGap;
+        dc.DrawText(ftGpu, new Point(x, y));
+    }
+
     private static void DrawCenterTempBadge(DrawingContext dc, double cx, double y, double size, double dpi, int tempC, string text)
     {
-        Color tc = tempC >= 90 ? Color.FromRgb(248, 113, 113)
-                 : tempC >= 80 ? Color.FromRgb(251, 146, 60)
-                 : tempC >= 68 ? Color.FromRgb(250, 204, 21)
-                 : Color.FromRgb(74, 222, 128);
+        Color tc = TempColor(tempC);
 
         var ft = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
             MonoTf, Math.Max(8, size * 0.021), new SolidColorBrush(tc), dpi);
