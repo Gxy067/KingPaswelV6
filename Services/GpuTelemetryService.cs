@@ -57,11 +57,14 @@ public sealed class GpuTelemetryService : IDisposable
     private IntPtr _memCounter = IntPtr.Zero;
     private bool _pdhReady;
     private bool _primed;
-    private bool _sampling;
+    private readonly object _stateLock = new();
+    private bool _disposed;
+    private int _sampling;
     private readonly string? _nvidiaSmiPath;
-    private readonly AmdAdlTempReader _amdAdl = new();
-    private readonly NvidiaNvApiTempReader _nvApi = new();
-    private GpuMetrics _latest = new();
+    private AmdAdlTempReader? _amdAdl;
+    private NvidiaNvApiTempReader? _nvApi;
+    private bool _driversInitialized;
+    private volatile GpuMetrics _latest = new();
 
     public GpuMetrics Latest => _latest;
 
@@ -69,11 +72,8 @@ public sealed class GpuTelemetryService : IDisposable
     {
         string smi = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
         if (File.Exists(smi)) _nvidiaSmiPath = smi;
-        InitPdh();
-        // Prime initial temperature immediately so first Dashboard frame shows real °C
-        var init = new GpuMetrics();
-        TryReadNativeGpuTemp(init);
-        _latest = init;
+        // Initialize PDH & first native driver temp off the UI thread for instant startup
+        TriggerRefreshAsync();
     }
 
     private void InitPdh()
@@ -98,17 +98,28 @@ public sealed class GpuTelemetryService : IDisposable
     /// </summary>
     public void TriggerRefreshAsync()
     {
-        if (_sampling) return;
-        _sampling = true;
+        if (_disposed || Interlocked.CompareExchange(ref _sampling, 1, 0) != 0) return;
         Task.Run(() =>
         {
             try
             {
-                var metrics = ReadMetricsInternal();
-                _latest = metrics;
+                lock (_stateLock)
+                {
+                    if (_disposed) return;
+                    if (!_pdhReady && _query == IntPtr.Zero)
+                        InitPdh();
+                    if (!_driversInitialized)
+                    {
+                        _driversInitialized = true;
+                        _amdAdl = new AmdAdlTempReader();
+                        _nvApi = new NvidiaNvApiTempReader();
+                    }
+                    var metrics = ReadMetricsInternal();
+                    _latest = metrics;
+                }
             }
             catch { }
-            finally { _sampling = false; }
+            finally { Interlocked.Exchange(ref _sampling, 0); }
         });
     }
 
@@ -191,7 +202,7 @@ public sealed class GpuTelemetryService : IDisposable
 
     private void TryReadNativeGpuTemp(GpuMetrics m)
     {
-        if (_amdAdl.IsAvailable)
+        if (_amdAdl != null && _amdAdl.IsAvailable)
         {
             int? amdTemp = _amdAdl.ReadTemperatureC();
             if (amdTemp.HasValue)
@@ -202,7 +213,7 @@ public sealed class GpuTelemetryService : IDisposable
             }
         }
 
-        if (_nvApi.IsAvailable)
+        if (_nvApi != null && _nvApi.IsAvailable)
         {
             int? nvTemp = _nvApi.ReadTemperatureC();
             if (nvTemp.HasValue)
@@ -252,12 +263,17 @@ public sealed class GpuTelemetryService : IDisposable
 
     public void Dispose()
     {
-        if (_query != IntPtr.Zero)
+        lock (_stateLock)
         {
-            try { PdhCloseQuery(_query); } catch { }
-            _query = IntPtr.Zero;
+            _disposed = true;
+            if (_query != IntPtr.Zero)
+            {
+                try { PdhCloseQuery(_query); } catch { }
+                _query = IntPtr.Zero;
+            }
+            _amdAdl?.Dispose();
+            _amdAdl = null;
         }
-        _amdAdl.Dispose();
     }
 }
 

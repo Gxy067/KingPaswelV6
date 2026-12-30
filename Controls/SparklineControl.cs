@@ -25,6 +25,46 @@ public class AreaSparklineControl : FrameworkElement
         set => SetValue(UseThemeAccentProperty, value);
     }
 
+    private static readonly Pen GridPen = CreateFrozenPen(Color.FromArgb(40, 120, 126, 150), 1.0);
+    private Color _cachedAccent;
+    private LinearGradientBrush? _cachedFill;
+    private Pen? _cachedGlowPen;
+    private Pen? _cachedLinePen;
+    private Brush? _cachedDotGlow;
+    private Pen? _cachedDotPen;
+
+    private static Pen CreateFrozenPen(Color c, double thickness, bool roundJoin = false)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        var p = new Pen(b, thickness);
+        if (roundJoin) p.LineJoin = PenLineJoin.Round;
+        p.Freeze();
+        return p;
+    }
+
+    private void EnsureBrushes(Color ac)
+    {
+        if (_cachedFill != null && _cachedAccent == ac) return;
+        _cachedAccent = ac;
+
+        var fill = new LinearGradientBrush(
+            Color.FromArgb(95, ac.R, ac.G, ac.B),
+            Color.FromArgb(4, ac.R, ac.G, ac.B),
+            new Point(0, 0), new Point(0, 1));
+        fill.Freeze();
+        _cachedFill = fill;
+
+        _cachedGlowPen = CreateFrozenPen(Color.FromArgb(65, ac.R, ac.G, ac.B), 4.0, roundJoin: true);
+        _cachedLinePen = CreateFrozenPen(ac, 1.8, roundJoin: true);
+
+        var dotGlow = new SolidColorBrush(Color.FromArgb(90, ac.R, ac.G, ac.B));
+        dotGlow.Freeze();
+        _cachedDotGlow = dotGlow;
+
+        _cachedDotPen = CreateFrozenPen(ac, 1.2);
+    }
+
     public IReadOnlyList<double> Values { get; private set; } = Array.Empty<double>();
     public double FixedMax { get; set; } = 100.0;
 
@@ -32,7 +72,8 @@ public class AreaSparklineControl : FrameworkElement
     {
         Values = vals;
         FixedMax = fixedMax;
-        InvalidateVisual();
+        if (IsVisible)
+            InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -41,11 +82,10 @@ public class AreaSparklineControl : FrameworkElement
         if (w < 10 || h < 14) return;
 
         // Subtle horizontal gridlines
-        var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(40, 120, 126, 150)), 1.0);
         for (int g = 1; g <= 3; g++)
         {
             double gy = h * (g / 4.0);
-            dc.DrawLine(gridPen, new Point(0, gy), new Point(w, gy));
+            dc.DrawLine(GridPen, new Point(0, gy), new Point(w, gy));
         }
 
         if (Values.Count < 2) return;
@@ -86,16 +126,14 @@ public class AreaSparklineControl : FrameworkElement
         var ac = UseThemeAccent
             ? KingPaswel.Services.AppSettingsService.CurrentTheme.Main
             : AccentColor;
-        var fill = new LinearGradientBrush(
-            Color.FromArgb(95, ac.R, ac.G, ac.B),
-            Color.FromArgb(4, ac.R, ac.G, ac.B),
-            new Point(0, 0), new Point(0, 1));
-        dc.DrawGeometry(fill, null, areaGeom);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(65, ac.R, ac.G, ac.B)), 4.0) { LineJoin = PenLineJoin.Round }, lineGeom);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(ac), 1.8) { LineJoin = PenLineJoin.Round }, lineGeom);
+        EnsureBrushes(ac);
+
+        dc.DrawGeometry(_cachedFill, null, areaGeom);
+        dc.DrawGeometry(null, _cachedGlowPen, lineGeom);
+        dc.DrawGeometry(null, _cachedLinePen, lineGeom);
 
         // Live endpoint pulse dot
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(90, ac.R, ac.G, ac.B)), null, lastPt, 5.5, 5.5);
-        dc.DrawEllipse(Brushes.White, new Pen(new SolidColorBrush(ac), 1.2), lastPt, 2.8, 2.8);
+        dc.DrawEllipse(_cachedDotGlow, null, lastPt, 5.5, 5.5);
+        dc.DrawEllipse(Brushes.White, _cachedDotPen, lastPt, 2.8, 2.8);
     }
 }

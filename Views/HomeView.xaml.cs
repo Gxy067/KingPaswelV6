@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using KingPaswel.Services;
@@ -8,6 +9,15 @@ public partial class HomeView : UserControl
 {
     private readonly List<double> _loadHistory = new();
     private readonly List<double> _netHistory = new();
+    private readonly ObservableCollection<TopTaskInfo> _topTasks = new();
+    private string _lastCpuName = "";
+    private string _lastGpuName = "";
+    private string _lastDiskName = "";
+    private string _lastRamSpec = "";
+    private string _lastPlanName = "";
+    private int _lastTweaksOn = -1;
+    private string _lastGameStatus = "";
+    private bool? _lastGameActive;
 
     public event Action? BoostRequested;
     public event Action? TweaksRequested;
@@ -25,6 +35,7 @@ public partial class HomeView : UserControl
     {
         InitializeComponent();
         LoadSpark.UseThemeAccent = true;
+        TopTasksList.ItemsSource = _topTasks;
         SetActiveProfile(AppSettingsService.Current.ActiveProfile);
         ApplyLanguage();
     }
@@ -49,27 +60,27 @@ public partial class HomeView : UserControl
     {
         TxtUptime.Text = s.UptimeText;
 
-        // Top Bento Cards (clean — temperatures live exclusively inside the Radar center)
+        // Top Bento Cards (avoid redundant TextBlock/ProgressBar writes to cut layout churn)
         TxtCpuPct.Text = $"{s.CpuPercent}%";
-        TxtCpuName.Text = s.CpuName;
+        if (_lastCpuName != s.CpuName) { _lastCpuName = s.CpuName; TxtCpuName.Text = s.CpuName; }
         TxtCpuThreads.Text = $"{s.Threads}T · {s.ClockGhz:0.00}GHz";
-        BarCpu.Value = s.CpuPercent;
+        if (BarCpu.Value != s.CpuPercent) BarCpu.Value = s.CpuPercent;
 
         TxtRamPct.Text = $"{s.RamPercent}%";
-        TxtRamSpec.Text = s.RamSpec;
+        if (_lastRamSpec != s.RamSpec) { _lastRamSpec = s.RamSpec; TxtRamSpec.Text = s.RamSpec; }
         TxtRamDetail.Text = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0.0} GB";
-        BarRam.Value = s.RamPercent;
+        if (BarRam.Value != s.RamPercent) BarRam.Value = s.RamPercent;
 
         TxtGpuPct.Text = $"{s.GpuPercent}%";
         TxtGpuVram.Text = $"{s.GpuUsedGb:0.0}/{s.GpuTotalGb:0.#} GB";
-        TxtGpuName.Text = s.GpuName;
-        BarGpu.Value = s.GpuPercent;
+        if (_lastGpuName != s.GpuName) { _lastGpuName = s.GpuName; TxtGpuName.Text = s.GpuName; }
+        if (BarGpu.Value != s.GpuPercent) BarGpu.Value = s.GpuPercent;
 
         string freeTxt = s.DiskFreeGb < 10 ? $"{s.DiskFreeGb:0.0} GB free" : $"{s.DiskFreeGb:0} GB free";
         TxtDiskPct.Text = $"{s.DiskPercent}%";
         TxtDiskFree.Text = $"{s.SystemDriveLetter} {freeTxt}";
-        TxtDiskName.Text = s.DiskName;
-        BarDisk.Value = s.DiskPercent;
+        if (_lastDiskName != s.DiskName) { _lastDiskName = s.DiskName; TxtDiskName.Text = s.DiskName; }
+        if (BarDisk.Value != s.DiskPercent) BarDisk.Value = s.DiskPercent;
 
         // Radar HUD
         Radar.TotalPercent = s.TotalSystemPercent;
@@ -106,12 +117,28 @@ public partial class HomeView : UserControl
         TxtNetDown.Text = $"↓ {s.NetDownKbps:0} Kbps";
         TxtNetUp.Text = $"↑ {s.NetUpKbps:0} Kbps";
 
-        // Active Processes & Stats
-        TopTasksList.ItemsSource = s.TopTasks;
+        // Active Processes (reuse ObservableCollection slots to avoid recreating visual trees every tick)
+        if (s.TopTasks != null)
+        {
+            while (_topTasks.Count > s.TopTasks.Count) _topTasks.RemoveAt(_topTasks.Count - 1);
+            for (int i = 0; i < s.TopTasks.Count; i++)
+            {
+                var item = s.TopTasks[i];
+                if (i < _topTasks.Count)
+                {
+                    if (_topTasks[i].Name != item.Name || Math.Abs(_topTasks[i].CpuPercent - item.CpuPercent) >= 0.05)
+                        _topTasks[i] = item;
+                }
+                else
+                {
+                    _topTasks.Add(item);
+                }
+            }
+        }
         TxtStatClock.Text = $"{s.ClockGhz:0.00} GHz";
         TxtStatTimer.Text = $"{s.TimerMs:0.0} ms";
-        TxtStatPlan.Text = s.PowerPlanName;
-        TxtStatTweaks.Text = $"{totalTweaksOn} ON";
+        if (_lastPlanName != s.PowerPlanName) { _lastPlanName = s.PowerPlanName; TxtStatPlan.Text = s.PowerPlanName; }
+        if (_lastTweaksOn != totalTweaksOn) { _lastTweaksOn = totalTweaksOn; TxtStatTweaks.Text = $"{totalTweaksOn} ON"; }
     }
 
     public void RefreshTheme()
@@ -142,11 +169,23 @@ public partial class HomeView : UserControl
         BtnProfReset.IsEnabled = !busy;
     }
 
+    private static readonly System.Windows.Media.SolidColorBrush GameActiveBrush = CreateFrozenBrush(74, 222, 128);
+    private static readonly System.Windows.Media.SolidColorBrush GameIdleBrush = CreateFrozenBrush(164, 170, 191);
+
+    private static System.Windows.Media.SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var br = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        br.Freeze();
+        return br;
+    }
+
     public void UpdateGameStatus(string text, bool active)
     {
+        if (_lastGameStatus == text && _lastGameActive == active) return;
+        _lastGameStatus = text;
+        _lastGameActive = active;
         TxtGameStatus.Text = text;
-        TxtGameStatus.Foreground = new System.Windows.Media.SolidColorBrush(
-            active ? System.Windows.Media.Color.FromRgb(74, 222, 128) : System.Windows.Media.Color.FromRgb(164, 170, 191));
+        TxtGameStatus.Foreground = active ? GameActiveBrush : GameIdleBrush;
     }
 
     public void SetAutoBoostChecked(bool value) => TglAutoBoost.IsChecked = value;

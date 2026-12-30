@@ -55,6 +55,11 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new();
     private string _activeNav = "home";
     private bool _muted;
+    private bool? _lastTrayTimer;
+    private bool? _lastTrayGameBoost;
+    private bool _spotlightActive;
+    private int _lastTotalApplied;
+    private int _gameScanBusy;
 
     public MainWindow()
     {
@@ -210,7 +215,8 @@ public partial class MainWindow : Window
     {
         ApplyAppearance();
         await Task.Run(() => _engine.RefreshStates(_pages));
-        int totalOn = _pages.Sum(p => p.TotalApplied);
+        _lastTotalApplied = _pages.Sum(p => p.TotalApplied);
+        int totalOn = _lastTotalApplied;
         int totalAll = _pages.SelectMany(p => p.Sections).SelectMany(s => s.Groups).SelectMany(g => g.Items).Count();
         _logView.Add($"อ่านค่าจาก Windows แล้ว — เปิดอยู่ {totalOn} / {totalAll} ค่า", "INFO");
         var catBreakdown = string.Join(" · ", _pages.Select(p => $"{p.Title} {p.TotalApplied}/{p.Sections.SelectMany(s => s.Groups).Sum(g => g.Items.Count)}"));
@@ -879,130 +885,173 @@ public partial class MainWindow : Window
         _homeView.SimulateRadarHover(null);
     }
 
+    private void SyncTrayIfChanged(bool timerForced, bool gameBoostOn)
+    {
+        if (_lastTrayTimer == timerForced && _lastTrayGameBoost == gameBoostOn) return;
+        _lastTrayTimer = timerForced;
+        _lastTrayGameBoost = gameBoostOn;
+        _tray.SyncStates(timerForced, gameBoostOn);
+    }
+
+    private void ApplyTelemetryToActiveView(TelemetrySnapshot snap)
+    {
+        if (_activeNav == "home")
+            _homeView.UpdateTelemetry(snap, _lastTotalApplied);
+        else if (_activeNav == "cleanup")
+            _cleanupView.UpdateMemory(snap);
+        else if (_activeNav == "settings")
+            _settingsView.SetCpuSensorStatus(_telemetry.CpuSensorStatus);
+
+        SyncTrayIfChanged(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+    }
+
     private void TickTelemetry()
     {
-        var snap = _telemetry.Sample();
-        int totalOn = _pages.Sum(p => p.TotalApplied);
-        _homeView.UpdateTelemetry(snap, totalOn);
-        _cleanupView.UpdateMemory(snap);
-        _settingsView.SetCpuSensorStatus(_telemetry.CpuSensorStatus);
-        _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+        // Always refresh cached total applied count cheaply & poll telemetry off the UI thread
+        _lastTotalApplied = _pages.Sum(p => p.TotalApplied);
+        bool needProcs = _activeNav == "home";
+        _telemetry.TriggerRefreshAsync(needProcs, snap =>
+        {
+            _ = Dispatcher.BeginInvoke(() => ApplyTelemetryToActiveView(snap), DispatcherPriority.Background);
+        });
 
         // Scan for running games every 4 seconds
         _tickCount++;
         // Check Low Disk Alert (C:) & Scheduled Auto-Clean (startup + every 5 minutes)
         if ((_tickCount == 5 || _tickCount % 300 == 0) && string.IsNullOrWhiteSpace(App.ScreenshotDir) && string.IsNullOrWhiteSpace(App.SelfTestReportPath))
         {
-            if (_autoMaint.ShouldFireLowDiskBalloon(out double freeGb, out int thrGb))
+            _ = Task.Run(async () =>
             {
-                string warnMsg = AppSettingsService.T(
-                    $"พื้นที่ไดรฟ์ C: เหลือเพียง {freeGb:0.0} GB (ต่ำกว่า {thrGb} GB) — เปิด Cleanup เพื่อเคลียร์ไฟล์ขยะ",
-                    $"System drive C: is down to {freeGb:0.0} GB (below {thrGb} GB) — open Cleanup to free space.");
-                _tray.ShowWarning("KingPaswel · Low Disk Space", warnMsg);
-                _logView.Add($"[Low Disk Alert] {warnMsg}", "SKIP");
-            }
-            if (_autoMaint.ShouldFireCleanReminder())
-            {
-                if (AppSettingsService.Current.AutoCleanSilent)
+                if (_autoMaint.ShouldFireLowDiskBalloon(out double freeGb, out int thrGb))
                 {
-                    _ = Task.Run(async () =>
+                    string warnMsg = AppSettingsService.T(
+                        $"พื้นที่ไดรฟ์ C: เหลือเพียง {freeGb:0.0} GB (ต่ำกว่า {thrGb} GB) — เปิด Cleanup เพื่อเคลียร์ไฟล์ขยะ",
+                        $"System drive C: is down to {freeGb:0.0} GB (below {thrGb} GB) — open Cleanup to free space.");
+                    _ = Dispatcher.BeginInvoke(() =>
+                    {
+                        _tray.ShowWarning("KingPaswel · Low Disk Space", warnMsg);
+                        _logView.Add($"[Low Disk Alert] {warnMsg}", "SKIP");
+                    });
+                }
+                if (_autoMaint.ShouldFireCleanReminder())
+                {
+                    if (AppSettingsService.Current.AutoCleanSilent)
                     {
                         long freed = await _autoMaint.RunSafeScheduledCleanAsync(_cleanup);
                         string m = AppSettingsService.T(
                             $"Scheduled Auto-Clean เสร็จสิ้น — ล้าง Temp/Crash/Thumb คืนพื้นที่ {Models.CleanupItem.FormatBytes(freed)}",
                             $"Scheduled Auto-Clean done — freed {Models.CleanupItem.FormatBytes(freed)}");
-                        _logView.Add(m, "OK");
                         _ = Dispatcher.BeginInvoke(() =>
                         {
+                            _logView.Add(m, "OK");
                             _cleanupView.RefreshAutoMaintenanceVisuals();
                             _tray.Show(m);
                         });
-                    });
+                    }
+                    else
+                    {
+                        string remMsg = AppSettingsService.T(
+                            $"ถึงรอบล้างไฟล์ขยะทุก {AppSettingsService.Current.AutoCleanIntervalDays} วันแล้ว — เปิดหน้า Cleanup เพื่อล้าง Temp",
+                            $"Scheduled {AppSettingsService.Current.AutoCleanIntervalDays}-day cleanup is due — open Cleanup.");
+                        _ = Dispatcher.BeginInvoke(() =>
+                        {
+                            _tray.Show(remMsg);
+                            _logView.Add($"[Auto-Clean] {remMsg}", "INFO");
+                        });
+                    }
                 }
-                else
-                {
-                    string remMsg = AppSettingsService.T(
-                        $"ถึงรอบล้างไฟล์ขยะทุก {AppSettingsService.Current.AutoCleanIntervalDays} วันแล้ว — เปิดหน้า Cleanup เพื่อล้าง Temp",
-                        $"Scheduled {AppSettingsService.Current.AutoCleanIntervalDays}-day cleanup is due — open Cleanup.");
-                    _tray.Show(remMsg);
-                    _logView.Add($"[Auto-Clean] {remMsg}", "INFO");
-                }
-            }
+            });
         }
         if (_tickCount % 5 == 0 && AppSettingsService.Current.StandbyAutoPurge && TweakEngine.IsAdministrator())
         {
-            var perf = _standby.QueryMemory();
-            if (perf.PhysicalAvailableMb < AppSettingsService.Current.StandbyThresholdMb &&
-                (DateTime.Now - _standby.LastPurgeTime).TotalSeconds >= 15)
+            _ = Task.Run(() =>
             {
-                _ = Task.Run(() =>
+                var perf = _standby.QueryMemory();
+                if (perf.PhysicalAvailableMb < AppSettingsService.Current.StandbyThresholdMb &&
+                    (DateTime.Now - _standby.LastPurgeTime).TotalSeconds >= 15)
                 {
                     var (ok, _, msg) = _standby.PurgeStandbyList();
-                    if (ok) _logView.Add($"[Auto ISLC] {msg}");
-                });
-            }
+                    if (ok) _ = Dispatcher.BeginInvoke(() => _logView.Add($"[Auto ISLC] {msg}"));
+                }
+            });
         }
         if (_tickCount % 4 == 1 && string.IsNullOrWhiteSpace(App.ScreenshotDir) && string.IsNullOrWhiteSpace(App.SelfTestReportPath))
         {
+            if (Interlocked.CompareExchange(ref _gameScanBusy, 1, 0) != 0) return;
             _ = Task.Run(() =>
             {
-                var games = _gameBooster.ScanRunningGames();
-                if (games.Count == 0)
+                try
                 {
-                    Dispatcher.Invoke(() => _homeView.UpdateGameStatus("Monitoring FiveM / Valorant / CS2...", false));
-                    return;
-                }
-
-                var unboosted = games.Where(g => !g.IsBoosted).ToList();
-                if (_gameBooster.AutoBoostEnabled && unboosted.Count > 0)
-                {
-                    var (_, msgs) = _gameBooster.BoostGames(unboosted, _cleanup);
-                    foreach (var m in msgs) _logView.Add(m);
-                }
-
-                var top = games[0];
-                string status = top.IsBoosted
-                    ? $"{top.DisplayName} ({top.MemoryMb:0} MB) · BOOSTED"
-                    : $"{top.DisplayName} ({top.MemoryMb:0} MB) detected";
-                Dispatcher.Invoke(() => _homeView.UpdateGameStatus(status, top.IsBoosted));
-
-                // Dedicated FiveM Affinity & Priority Auto-Apply
-                if (AppSettingsService.Current.FiveMAutoApply)
-                {
-                    var fivems = _fivemService.ScanProcesses();
-                    var liveIds = fivems.Select(p => p.Pid).ToHashSet();
-                    _fivemAutoAppliedPids.RemoveWhere(id => !liveIds.Contains(id));
-                    var targets = AppSettingsService.Current.FiveMIncludeSubProcs
-                        ? fivems
-                        : fivems.Where(p => p.IsMainGame || p.Role == "Launcher").ToList();
-                    if (targets.Any(t => !_fivemAutoAppliedPids.Contains(t.Pid)))
+                    var games = _gameBooster.ScanRunningGames();
+                    if (games.Count == 0)
                     {
-                        var (ap, _, msgs) = _fivemService.ApplyLive(
-                            AppSettingsService.Current.FiveMPriority,
-                            AppSettingsService.Current.FiveMAffinityMask == 0 ? _fivemService.AllCoresMask : AppSettingsService.Current.FiveMAffinityMask,
-                            AppSettingsService.Current.FiveMIncludeSubProcs);
-                        if (ap > 0)
+                        if (_activeNav == "home")
+                            _ = Dispatcher.BeginInvoke(() => _homeView.UpdateGameStatus("Monitoring FiveM / Valorant / CS2...", false), DispatcherPriority.Background);
+                        return;
+                    }
+
+                    var unboosted = games.Where(g => !g.IsBoosted).ToList();
+                    if (_gameBooster.AutoBoostEnabled && unboosted.Count > 0)
+                    {
+                        var (_, msgs) = _gameBooster.BoostGames(unboosted, _cleanup);
+                        _ = Dispatcher.BeginInvoke(() =>
                         {
-                            foreach (var t in targets) _fivemAutoAppliedPids.Add(t.Pid);
-                            foreach (var m in msgs) _logView.Add($"[Auto] {m}");
+                            foreach (var m in msgs) _logView.Add(m);
+                        });
+                    }
+
+                    var top = games[0];
+                    string status = top.IsBoosted
+                        ? $"{top.DisplayName} ({top.MemoryMb:0} MB) · BOOSTED"
+                        : $"{top.DisplayName} ({top.MemoryMb:0} MB) detected";
+                    if (_activeNav == "home")
+                        _ = Dispatcher.BeginInvoke(() => _homeView.UpdateGameStatus(status, top.IsBoosted), DispatcherPriority.Background);
+
+                    // Dedicated FiveM Affinity & Priority Auto-Apply
+                    if (AppSettingsService.Current.FiveMAutoApply)
+                    {
+                        var fivems = _fivemService.ScanProcesses();
+                        var liveIds = fivems.Select(p => p.Pid).ToHashSet();
+                        _fivemAutoAppliedPids.RemoveWhere(id => !liveIds.Contains(id));
+                        var targets = AppSettingsService.Current.FiveMIncludeSubProcs
+                            ? fivems
+                            : fivems.Where(p => p.IsMainGame || p.Role == "Launcher").ToList();
+                        if (targets.Any(t => !_fivemAutoAppliedPids.Contains(t.Pid)))
+                        {
+                            var (ap, _, msgs) = _fivemService.ApplyLive(
+                                AppSettingsService.Current.FiveMPriority,
+                                AppSettingsService.Current.FiveMAffinityMask == 0 ? _fivemService.AllCoresMask : AppSettingsService.Current.FiveMAffinityMask,
+                                AppSettingsService.Current.FiveMIncludeSubProcs);
+                            if (ap > 0)
+                            {
+                                foreach (var t in targets) _fivemAutoAppliedPids.Add(t.Pid);
+                                _ = Dispatcher.BeginInvoke(() =>
+                                {
+                                    foreach (var m in msgs) _logView.Add($"[Auto] {m}");
+                                });
+                            }
+                        }
+                    }
+
+                    // Per-Game Auto Profile Switcher (Priority + Affinity + 0.5ms + Power Plan + Auto-Restore on exit)
+                    if (AppSettingsService.Current.PerGameProfilesEnabled)
+                    {
+                        var rules = AppSettingsService.Current.GameProfiles ?? new List<GameProfileRule>();
+                        var (changed, pLogs) = _gameProfiles.PollAndSync(rules, _telemetry, _procKiller, _powerPlanSvc);
+                        if (changed)
+                        {
+                            _ = Dispatcher.BeginInvoke(() =>
+                            {
+                                foreach (var pl in pLogs) _logView.Add(pl, "GAME");
+                                _gameModeView.SetActiveGameSession(_gameProfiles.ActiveGameName);
+                                SyncTrayIfChanged(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
+                            });
                         }
                     }
                 }
-
-                // Per-Game Auto Profile Switcher (Priority + Affinity + 0.5ms + Power Plan + Auto-Restore on exit)
-                if (AppSettingsService.Current.PerGameProfilesEnabled)
+                finally
                 {
-                    var rules = AppSettingsService.Current.GameProfiles ?? new List<GameProfileRule>();
-                    var (changed, pLogs) = _gameProfiles.PollAndSync(rules, _telemetry, _procKiller, _powerPlanSvc);
-                    if (changed)
-                    {
-                        foreach (var pl in pLogs) _logView.Add(pl, "GAME");
-                        _ = Dispatcher.BeginInvoke(() =>
-                        {
-                            _gameModeView.SetActiveGameSession(_gameProfiles.ActiveGameName);
-                            _tray.SyncStates(_telemetry.IsTimerForced, _gameBooster.AutoBoostEnabled);
-                        });
-                    }
+                    Interlocked.Exchange(ref _gameScanBusy, 0);
                 }
             });
         }
@@ -1168,6 +1217,7 @@ public partial class MainWindow : Window
         ContentHost.Children.Clear();
         if (id == "home")
         {
+            _homeView.UpdateTelemetry(_telemetry.Latest, _lastTotalApplied);
             ContentHost.Children.Add(_homeView);
         }
         else if (id == "diagnose")
@@ -1195,10 +1245,12 @@ public partial class MainWindow : Window
         else if (id == "settings")
         {
             _settingsView.RefreshSelectionVisuals();
+            _settingsView.SetCpuSensorStatus(_telemetry.CpuSensorStatus);
             ContentHost.Children.Add(_settingsView);
         }
         else if (id == "cleanup")
         {
+            _cleanupView.UpdateMemory(_telemetry.Latest);
             ContentHost.Children.Add(_cleanupView);
             if (string.IsNullOrWhiteSpace(App.ScreenshotDir))
                 _cleanupView.EnsureScanned();
@@ -1864,7 +1916,8 @@ public partial class MainWindow : Window
                 CustomBgImage.Source = bi;
                 CustomBgImage.Opacity = Math.Clamp(cur.CustomBgOpacity, 0.05, 1.0);
                 CustomBgImage.Stretch = (cur.CustomBgStretch ?? "fill") == "fill" ? Stretch.UniformToFill : Stretch.Uniform;
-                CustomBgBlur.Radius = Math.Clamp(cur.CustomBgBlurRadius, 0, 30);
+                double blurR = Math.Clamp(cur.CustomBgBlurRadius, 0, 30);
+                CustomBgImage.Effect = blurR > 0.1 ? new System.Windows.Media.Effects.BlurEffect { Radius = blurR } : null;
                 CustomBgImage.Visibility = Visibility.Visible;
                 CustomBgScrim.Visibility = Visibility.Visible;
                 // Soft dark scrim so text stays crystal clear over any wallpaper
@@ -2109,15 +2162,20 @@ public partial class MainWindow : Window
     private void RootShell_MouseMove(object sender, MouseEventArgs e)
     {
         var pos = e.GetPosition(RootShell);
-        Canvas.SetLeft(CursorSpotlight, pos.X - CursorSpotlight.Width / 2.0);
-        Canvas.SetTop(CursorSpotlight, pos.Y - CursorSpotlight.Height / 2.0);
-        if (CursorSpotlight.Opacity < 0.9)
-            CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(220)));
+        SpotlightTransform.X = pos.X - CursorSpotlight.Width / 2.0;
+        SpotlightTransform.Y = pos.Y - CursorSpotlight.Height / 2.0;
+        if (!_spotlightActive)
+        {
+            _spotlightActive = true;
+            CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(1.0, TimeSpan.FromMilliseconds(200)));
+        }
     }
 
     private void RootShell_MouseLeave(object sender, MouseEventArgs e)
     {
-        CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(260)));
+        if (!_spotlightActive) return;
+        _spotlightActive = false;
+        CursorSpotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, TimeSpan.FromMilliseconds(240)));
     }
 
     private void DiscordCard_Click(object sender, MouseButtonEventArgs e)

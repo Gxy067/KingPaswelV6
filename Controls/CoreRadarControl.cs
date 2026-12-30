@@ -70,11 +70,101 @@ public class CoreRadarControl : FrameworkElement
         ?? new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#Prompt");
     private static readonly FontFamily MonoFf = new(new Uri("pack://application:,,,/KingPaswel;component/"), "Assets/Fonts/#JetBrains Mono");
 
-    private static Typeface UiBold => new(DisplayFf, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
-    private static Typeface UiSemi => new(UiFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static Typeface? _cachedUiBold;
+    private static Typeface? _cachedUiSemi;
+    private static FontFamily? _cachedDispFf;
+    private static FontFamily? _cachedUiFf;
     private static readonly Typeface MonoTf = new(MonoFf, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
-    // Interactive hover state & smooth 60fps animation fields
+    // Cached static frozen brushes/pens to eliminate per-frame GC allocations
+    private static readonly Pen ChassisBezelPen = CreateFrozenLinearPen(Color.FromRgb(64, 68, 84), Color.FromRgb(26, 27, 36), 1.8);
+    private static readonly Brush ChassisFillBrush = CreateFrozenRadialBrush(Color.FromRgb(22, 24, 32), Color.FromRgb(10, 11, 15));
+    private static readonly Brush CoreFillBrush = CreateFrozenRadialBrush(Color.FromRgb(22, 23, 30), Color.FromRgb(8, 9, 12));
+    private static readonly Brush InnerRingBgBrush = CreateFrozenSolid(Color.FromRgb(12, 13, 18));
+    private static readonly Brush UnlitDotBrush = CreateFrozenSolid(Color.FromArgb(75, 110, 116, 138));
+    private static readonly Brush SubTextBrush = CreateFrozenSolid(Color.FromRgb(166, 173, 192));
+    private static readonly Brush FocusSubBrush = CreateFrozenSolid(Color.FromRgb(203, 213, 225));
+    private static readonly Brush NaTempBrush = CreateFrozenSolid(Color.FromRgb(138, 145, 166));
+    private static readonly Brush SepBrush = CreateFrozenSolid(Color.FromRgb(108, 114, 136));
+    private static readonly Pen DivPen = CreateFrozenPen(Color.FromArgb(100, 72, 76, 94), 1.0);
+    private static readonly Pen MinorTickPen = CreateFrozenPen(Color.FromArgb(75, 130, 138, 160), 0.9);
+    private static readonly double[] DivAnglesRad = { 0, Math.PI * 0.5, Math.PI, Math.PI * 1.5 };
+    private static readonly double[] TickCos = Enumerable.Range(0, 72).Select(i => Math.Cos((i * 5.0 - 90.0) * Math.PI / 180.0)).ToArray();
+    private static readonly double[] TickSin = Enumerable.Range(0, 72).Select(i => Math.Sin((i * 5.0 - 90.0) * Math.PI / 180.0)).ToArray();
+    private static readonly double[] DotCos = Enumerable.Range(0, 48).Select(i => Math.Cos((i * (360.0 / 48.0) - 90.0) * Math.PI / 180.0)).ToArray();
+    private static readonly double[] DotSin = Enumerable.Range(0, 48).Select(i => Math.Sin((i * (360.0 / 48.0) - 90.0) * Math.PI / 180.0)).ToArray();
+
+    private static Typeface UiBold
+    {
+        get
+        {
+            var ff = DisplayFf;
+            if (_cachedUiBold == null || !Equals(_cachedDispFf, ff))
+            {
+                _cachedDispFf = ff;
+                _cachedUiBold = new Typeface(ff, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+            }
+            return _cachedUiBold;
+        }
+    }
+
+    private static Typeface UiSemi
+    {
+        get
+        {
+            var ff = UiFf;
+            if (_cachedUiSemi == null || !Equals(_cachedUiFf, ff))
+            {
+                _cachedUiFf = ff;
+                _cachedUiSemi = new Typeface(ff, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+            }
+            return _cachedUiSemi;
+        }
+    }
+
+    private static SolidColorBrush CreateFrozenSolid(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    private static Pen CreateFrozenPen(Color c, double thickness)
+    {
+        var p = new Pen(CreateFrozenSolid(c), thickness);
+        p.Freeze();
+        return p;
+    }
+
+    private static Pen CreateFrozenLinearPen(Color c1, Color c2, double thickness)
+    {
+        var b = new LinearGradientBrush(c1, c2, new Point(0, 0), new Point(1, 1));
+        b.Freeze();
+        var p = new Pen(b, thickness);
+        p.Freeze();
+        return p;
+    }
+
+    private static RadialGradientBrush CreateFrozenRadialBrush(Color c1, Color c2)
+    {
+        var b = new RadialGradientBrush(c1, c2);
+        b.Freeze();
+        return b;
+    }
+
+    private Pen? _cachedMajorTickPen;
+    private Color _cachedTickColor;
+    private Pen GetMajorTickPen(Color light)
+    {
+        if (_cachedMajorTickPen == null || _cachedTickColor != light)
+        {
+            _cachedTickColor = light;
+            _cachedMajorTickPen = CreateFrozenPen(Color.FromArgb(180, light.R, light.G, light.B), 1.6);
+        }
+        return _cachedMajorTickPen;
+    }
+
+    // Interactive hover state & smooth animation fields
     private string? _hoveredSector; // null | "cpu" | "memory" | "storage" | "gpu"
     private double _animPercent;
     private double _centerScale = 1.0;
@@ -87,10 +177,15 @@ public class CoreRadarControl : FrameworkElement
 
     public CoreRadarControl()
     {
-        _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _animTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(20) };
         _animTimer.Tick += AnimTimer_Tick;
         MouseMove += CoreRadarControl_MouseMove;
         MouseLeave += CoreRadarControl_MouseLeave;
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is false) _animTimer.Stop();
+        };
+        Unloaded += (_, _) => _animTimer.Stop();
     }
 
     private static void OnValueChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -102,8 +197,15 @@ public class CoreRadarControl : FrameworkElement
                 r._animPercent = r.GetTargetPercent();
                 r._hasInitializedAnim = true;
             }
-            r.StartAnim();
-            r.InvalidateVisual();
+            if (r.IsVisible)
+            {
+                r.StartAnim();
+                r.InvalidateVisual();
+            }
+            else
+            {
+                r._animPercent = r.GetTargetPercent();
+            }
         }
     }
 
@@ -171,7 +273,7 @@ public class CoreRadarControl : FrameworkElement
 
     private void StartAnim()
     {
-        if (!_animTimer.IsEnabled)
+        if (IsVisible && !_animTimer.IsEnabled)
             _animTimer.Start();
     }
 
@@ -257,12 +359,7 @@ public class CoreRadarControl : FrameworkElement
         dc.DrawEllipse(aura, null, center, outerR * 1.12, outerR * 1.12);
 
         // Outer dark carbon chassis disc
-        var bezelBrush = new LinearGradientBrush(
-            Color.FromRgb(64, 68, 84),
-            Color.FromRgb(26, 27, 36),
-            new Point(0, 0), new Point(1, 1));
-        dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(22, 24, 32), Color.FromRgb(10, 11, 15)),
-            new Pen(bezelBrush, 1.8), center, outerR, outerR);
+        dc.DrawEllipse(ChassisFillBrush, ChassisBezelPen, center, outerR, outerR);
 
         // Soft hovered quadrant wedge highlight behind ticks/arcs
         DrawSectorWedgeHighlight(dc, center, outerR * 0.89, -90, 0, _sectorHover[0], Color.FromRgb(226, 232, 240));
@@ -270,30 +367,31 @@ public class CoreRadarControl : FrameworkElement
         DrawSectorWedgeHighlight(dc, center, outerR * 0.89, 90, 180, _sectorHover[2], Color.FromRgb(203, 213, 225));
         DrawSectorWedgeHighlight(dc, center, outerR * 0.89, 180, 270, _sectorHover[3], th.Light);
 
-        // Segmented outer micro-ticks
+        // Segmented outer micro-ticks (using precomputed trig + frozen pens)
         double rTickOut = outerR * 0.96;
+        double rMajorIn = outerR * 0.915;
+        double rMinorIn = outerR * 0.938;
+        var majorTickPen = GetMajorTickPen(th.Light);
         for (int i = 0; i < 72; i++)
         {
-            double deg = i * 5.0 - 90.0;
-            double rad = deg * Math.PI / 180.0;
             bool major = i % 6 == 0;
-            double rIn = major ? outerR * 0.915 : outerR * 0.938;
-            var col = major ? Color.FromArgb(180, th.Light.R, th.Light.G, th.Light.B) : Color.FromArgb(75, 130, 138, 160);
-            dc.DrawLine(new Pen(new SolidColorBrush(col), major ? 1.6 : 0.9),
-                new Point(cx + Math.Cos(rad) * rIn, cy + Math.Sin(rad) * rIn),
-                new Point(cx + Math.Cos(rad) * rTickOut, cy + Math.Sin(rad) * rTickOut));
+            double rIn = major ? rMajorIn : rMinorIn;
+            double cos = TickCos[i], sin = TickSin[i];
+            dc.DrawLine(major ? majorTickPen : MinorTickPen,
+                new Point(cx + cos * rIn, cy + sin * rIn),
+                new Point(cx + cos * rTickOut, cy + sin * rTickOut));
         }
 
         // Crosshair subtle dividers
         double secOuter = outerR * 0.89;
         double secInner = outerR * 0.56;
-        var divPen = new Pen(new SolidColorBrush(Color.FromArgb(100, 72, 76, 94)), 1.0);
-        foreach (double aDeg in new[] { 0, 90, 180, 270 })
+        for (int i = 0; i < 4; i++)
         {
-            double rad = aDeg * Math.PI / 180.0;
-            dc.DrawLine(divPen,
-                new Point(cx + Math.Cos(rad) * secInner, cy + Math.Sin(rad) * secInner),
-                new Point(cx + Math.Cos(rad) * secOuter, cy + Math.Sin(rad) * secOuter));
+            double rad = DivAnglesRad[i];
+            double cos = Math.Cos(rad), sin = Math.Sin(rad);
+            dc.DrawLine(DivPen,
+                new Point(cx + cos * secInner, cy + sin * secInner),
+                new Point(cx + cos * secOuter, cy + sin * secOuter));
         }
 
         // Dim non-hovered quadrants gently when user hovers a specific quadrant
@@ -312,34 +410,37 @@ public class CoreRadarControl : FrameworkElement
         // Inner precision glass ring (shifts glow color when hovering a quadrant)
         double midR = outerR * 0.545;
         byte ringAlpha = (byte)(140 + anyHover * 75);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(12, 13, 18)),
-            new Pen(new SolidColorBrush(Color.FromArgb(ringAlpha, focusAccent.R, focusAccent.G, focusAccent.B)), 1.2 + anyHover * 0.8),
+        dc.DrawEllipse(InnerRingBgBrush,
+            CreateFrozenPen(Color.FromArgb(ringAlpha, focusAccent.R, focusAccent.G, focusAccent.B), 1.2 + anyHover * 0.8),
             center, midR, midR);
 
         // Kinetic accent dotted equalizer ring (animates smoothly to hovered sector %)
         int displayPct = (int)Math.Clamp(Math.Round(_hasInitializedAnim ? _animPercent : TotalPercent), 0, 100);
-        int dots = 48;
+        const int dots = 48;
         double dotR = outerR * 0.482;
         int lit = (int)Math.Round((displayPct / 100.0) * dots);
+        var litGlowBrush = CreateFrozenSolid(Color.FromArgb(80, focusAccent.R, focusAccent.G, focusAccent.B));
+        var litCoreBrush = CreateFrozenSolid(focusLight);
+        double litGlowR = size * 0.0115;
+        double litCoreR = size * 0.0064;
+        double unlitR = size * 0.0044;
         for (int i = 0; i < dots; i++)
         {
-            double rad = (i * (360.0 / dots) - 90.0) * Math.PI / 180.0;
-            bool isLit = i < lit;
-            var pt = new Point(cx + Math.Cos(rad) * dotR, cy + Math.Sin(rad) * dotR);
-            if (isLit)
+            var pt = new Point(cx + DotCos[i] * dotR, cy + DotSin[i] * dotR);
+            if (i < lit)
             {
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(80, focusAccent.R, focusAccent.G, focusAccent.B)), null, pt, size * 0.0115, size * 0.0115);
-                dc.DrawEllipse(new SolidColorBrush(focusLight), null, pt, size * 0.0064, size * 0.0064);
+                dc.DrawEllipse(litGlowBrush, null, pt, litGlowR, litGlowR);
+                dc.DrawEllipse(litCoreBrush, null, pt, litCoreR, litCoreR);
             }
             else
             {
-                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, 110, 116, 138)), null, pt, size * 0.0044, size * 0.0044);
+                dc.DrawEllipse(UnlitDotBrush, null, pt, unlitR, unlitR);
             }
         }
 
         // Center dark obsidian core
-        dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(22, 23, 30), Color.FromRgb(8, 9, 12)),
-            new Pen(new SolidColorBrush(Color.FromArgb((byte)(80 + anyHover * 55), focusAccent.R, focusAccent.G, focusAccent.B)), 1.0),
+        dc.DrawEllipse(CoreFillBrush,
+            CreateFrozenPen(Color.FromArgb((byte)(80 + anyHover * 55), focusAccent.R, focusAccent.G, focusAccent.B), 1.0),
             center, outerR * 0.42, outerR * 0.42);
 
         // Animated Center Readout (pop scale + gentle fade on hover switch)
@@ -382,7 +483,7 @@ public class CoreRadarControl : FrameworkElement
         else if (_hoveredSector == "cpu")
         {
             var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                MonoTf, Math.Max(7.5, size * 0.019), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+                MonoTf, Math.Max(7.5, size * 0.019), FocusSubBrush, dpi);
             dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.012));
             if (CpuTempC.HasValue)
             {
@@ -391,21 +492,21 @@ public class CoreRadarControl : FrameworkElement
             else
             {
                 var naFt = new FormattedText("CPU TEMP N/A (BIOS)", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                    MonoTf, Math.Max(6.5, size * 0.0155), new SolidColorBrush(Color.FromRgb(138, 145, 166)), dpi);
+                    MonoTf, Math.Max(6.5, size * 0.0155), NaTempBrush, dpi);
                 dc.DrawText(naFt, new Point(cx - naFt.Width / 2.0, pillRect.Bottom + size * 0.048));
             }
         }
         else if (_hoveredSector == "gpu" && GpuTempC.HasValue)
         {
             var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                MonoTf, Math.Max(7.5, size * 0.019), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+                MonoTf, Math.Max(7.5, size * 0.019), FocusSubBrush, dpi);
             dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.012));
             DrawCenterTempBadge(dc, cx, pillRect.Bottom + size * 0.047, size, dpi, GpuTempC.Value, $"GPU {GpuTempC.Value}°C");
         }
         else if (!string.IsNullOrEmpty(focusSub))
         {
             var subFt = new FormattedText(focusSub, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                MonoTf, Math.Max(7.5, size * 0.020), new SolidColorBrush(Color.FromRgb(203, 213, 225)), dpi);
+                MonoTf, Math.Max(7.5, size * 0.020), FocusSubBrush, dpi);
             dc.DrawText(subFt, new Point(cx - subFt.Width / 2.0, pillRect.Bottom + size * 0.016));
         }
 
@@ -424,9 +525,9 @@ public class CoreRadarControl : FrameworkElement
         Color cc = TempColor(cpuC);
         Color gc = TempColor(gpuC);
         double fontSize = Math.Max(7.5, size * 0.0195);
-        var ftCpu = new FormattedText($"CPU {cpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(cc), dpi);
-        var ftSep = new FormattedText("·", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(Color.FromRgb(108, 114, 136)), dpi);
-        var ftGpu = new FormattedText($"GPU {gpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, new SolidColorBrush(gc), dpi);
+        var ftCpu = new FormattedText($"CPU {cpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, CreateFrozenSolid(cc), dpi);
+        var ftSep = new FormattedText("·", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, SepBrush, dpi);
+        var ftGpu = new FormattedText($"GPU {gpuC}°C", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MonoTf, fontSize, CreateFrozenSolid(gc), dpi);
 
         double dotSize = size * 0.010;
         double dGap = size * 0.008;
@@ -556,7 +657,7 @@ public class CoreRadarControl : FrameworkElement
         double subR = outerR * 0.635;
         var sp = new Point(center.X + Math.Cos(midRad) * subR, center.Y + Math.Sin(midRad) * subR);
         var ftSub = new FormattedText(subText, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            MonoTf, Math.Max(7, size * 0.019), new SolidColorBrush(Color.FromRgb(166, 173, 192)), dpi);
+            MonoTf, Math.Max(7, size * 0.019), SubTextBrush, dpi);
         dc.PushTransform(new RotateTransform(rot, sp.X, sp.Y));
         dc.DrawText(ftSub, new Point(sp.X - ftSub.Width / 2.0, sp.Y - ftSub.Height / 2.0));
         dc.Pop();

@@ -99,6 +99,17 @@ public class SystemTelemetryService
     private readonly Dictionary<int, (TimeSpan cpu, string name)> _prevProcTimes = new();
     private DateTime _prevProcSample = DateTime.UtcNow;
 
+    private readonly object _sampleLock = new();
+    private int _sampling;
+    private int _powerPlanBusy;
+    private TelemetrySnapshot _latest;
+    private DateTime _lastDiskRefresh = DateTime.MinValue;
+    private DateTime _lastProcSample = DateTime.MinValue;
+    private string _cachedDriveLetter = "C:";
+    private double _cachedDiskFreeGb;
+    private int _cachedDiskPercent;
+    private List<TopTaskInfo> _cachedTopTasks = new();
+
     private string _cpuName = "CPU";
     private double _baseGhz = 2.5;
     private string _gpuName = "GPU";
@@ -106,7 +117,7 @@ public class SystemTelemetryService
     private string _diskName = "System SSD";
     private string _netName = "Network Adapter";
     private string _ramSpec = "DDR4";
-    private string _powerPlan = "Balanced";
+    private volatile string _powerPlan = "Balanced";
     private DateTime _lastSlowRefresh = DateTime.MinValue;
     private bool _timerForced;
     private readonly GpuTelemetryService _gpu = new();
@@ -115,26 +126,64 @@ public class SystemTelemetryService
     public string CurrentPowerPlanName => _powerPlan;
     public string CpuSensorStatus => _thermal.CpuSensorStatus;
     public void SetCpuHardwareSensorEnabled(bool enabled) => _thermal.SetHardwareSensorEnabled(enabled);
+    public TelemetrySnapshot Latest => _latest;
 
     public bool IsTimerForced => _timerForced;
 
     public SystemTelemetryService()
     {
         ReadStaticHardwareInfo();
-        PrimeCounters();
+        _latest = BuildFastSnapshot();
+        PrimeCountersFast();
+        TriggerRefreshAsync();
     }
 
-    private void PrimeCounters()
+    private void PrimeCountersFast()
     {
-        GetSystemTimes(out var i, out var k, out var u);
-        _prevIdle = i.ToUInt64();
-        _prevKernel = k.ToUInt64();
-        _prevUser = u.ToUInt64();
-        var (rx, tx, _) = GetNetworkTotals();
-        _prevBytesRx = rx;
-        _prevBytesTx = tx;
-        _prevSampleTime = DateTime.UtcNow;
-        SampleProcesses();
+        try
+        {
+            if (GetSystemTimes(out var i, out var k, out var u))
+            {
+                _prevIdle = i.ToUInt64();
+                _prevKernel = k.ToUInt64();
+                _prevUser = u.ToUInt64();
+            }
+            _prevSampleTime = DateTime.UtcNow;
+        }
+        catch { }
+    }
+
+    private TelemetrySnapshot BuildFastSnapshot()
+    {
+        var snap = new TelemetrySnapshot
+        {
+            CpuName = _cpuName,
+            Threads = Environment.ProcessorCount,
+            ClockGhz = _baseGhz,
+            GpuName = _gpuName,
+            GpuTotalGb = _gpuVramGb,
+            DiskName = _diskName,
+            NetName = _netName,
+            RamSpec = _ramSpec,
+            PowerPlanName = _powerPlan,
+            TimerMs = GetCurrentTimerMs()
+        };
+
+        try
+        {
+            var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+            if (GlobalMemoryStatusEx(ref mem))
+            {
+                snap.RamTotalGb = Math.Round(mem.ullTotalPhys / 1073741824.0, 1);
+                double availGb = mem.ullAvailPhys / 1073741824.0;
+                snap.RamUsedGb = Math.Round(snap.RamTotalGb - availGb, 1);
+                snap.RamFreeMb = (long)(mem.ullAvailPhys / 1048576);
+                snap.RamPercent = (int)mem.dwMemoryLoad;
+            }
+        }
+        catch { }
+
+        return snap;
     }
 
     private void ReadStaticHardwareInfo()
@@ -199,8 +248,8 @@ public class SystemTelemetryService
         }
         catch { }
 
+        // Slow items (powercfg, network adapters) are loaded asynchronously off the UI thread
         RefreshPowerPlan();
-        RefreshNetworkAdapterName();
     }
 
     private void RefreshNetworkAdapterName()
@@ -220,6 +269,22 @@ public class SystemTelemetryService
     }
 
     public void RefreshPowerPlan()
+    {
+        if (Interlocked.CompareExchange(ref _powerPlanBusy, 1, 0) != 0) return;
+        Task.Run(() =>
+        {
+            try
+            {
+                RefreshPowerPlanInternal();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _powerPlanBusy, 0);
+            }
+        });
+    }
+
+    private void RefreshPowerPlanInternal()
     {
         try
         {
@@ -345,133 +410,189 @@ public class SystemTelemetryService
             .ToList();
     }
 
+    private bool _netPrimed;
+    private volatile bool _sampleProcessesNext = true;
+
+    public void SetSampleProcesses(bool enabled) => _sampleProcessesNext = enabled;
+
+    /// <summary>
+    /// Runs full hardware/process/network/thermal polling on a background thread so the UI thread never freezes.
+    /// </summary>
+    public void TriggerRefreshAsync(bool includeProcesses = true, Action<TelemetrySnapshot>? onCompleted = null)
+    {
+        _sampleProcessesNext = includeProcesses;
+        if (Interlocked.CompareExchange(ref _sampling, 1, 0) != 0) return;
+
+        Task.Run(() =>
+        {
+            try
+            {
+                var snap = SampleInternal(_sampleProcessesNext);
+                _latest = snap;
+                onCompleted?.Invoke(snap);
+            }
+            catch { }
+            finally
+            {
+                Interlocked.Exchange(ref _sampling, 0);
+            }
+        });
+    }
+
     public TelemetrySnapshot Sample()
     {
-        var snap = new TelemetrySnapshot
-        {
-            CpuName = _cpuName,
-            Threads = Environment.ProcessorCount,
-            ClockGhz = _baseGhz,
-            GpuName = _gpuName,
-            GpuTotalGb = _gpuVramGb,
-            DiskName = _diskName,
-            NetName = _netName,
-            RamSpec = _ramSpec,
-            PowerPlanName = _powerPlan,
-            TimerMs = GetCurrentTimerMs()
-        };
-
-        // CPU %
-        if (GetSystemTimes(out var i, out var k, out var u))
-        {
-            ulong idle = i.ToUInt64(), kernel = k.ToUInt64(), user = u.ToUInt64();
-            ulong dIdle = idle - _prevIdle;
-            ulong dKernel = kernel - _prevKernel;
-            ulong dUser = user - _prevUser;
-            ulong total = dKernel + dUser;
-            if (total > 0)
-            {
-                double busy = 1.0 - ((double)dIdle / total);
-                snap.CpuPercent = (int)Math.Clamp(Math.Round(busy * 100.0), 0, 100);
-            }
-            _prevIdle = idle; _prevKernel = kernel; _prevUser = user;
-        }
-
-        // Memory
-        var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        if (GlobalMemoryStatusEx(ref mem))
-        {
-            snap.RamTotalGb = Math.Round(mem.ullTotalPhys / 1073741824.0, 1);
-            double availGb = mem.ullAvailPhys / 1073741824.0;
-            snap.RamUsedGb = Math.Round(snap.RamTotalGb - availGb, 1);
-            snap.RamFreeMb = (long)(mem.ullAvailPhys / 1048576);
-            snap.RamPercent = (int)mem.dwMemoryLoad;
-        }
-
-        // Drive free space
-        try
-        {
-            var sysRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-            var di = new DriveInfo(sysRoot);
-            snap.SystemDriveLetter = sysRoot.TrimEnd('\\');
-            snap.DiskFreeGb = Math.Round(di.AvailableFreeSpace / 1073741824.0, 1);
-            double usedRatio = di.TotalSize > 0 ? 1.0 - (double)di.AvailableFreeSpace / di.TotalSize : 0;
-            snap.DiskPercent = (int)Math.Clamp(Math.Round(usedRatio * 100), 0, 100);
-        }
-        catch { }
-
-        // Network Kbps
-        var now = DateTime.UtcNow;
-        var dt = Math.Max(0.2, (now - _prevSampleTime).TotalSeconds);
-        var (rx, tx, _) = GetNetworkTotals();
-        double dRx = Math.Max(0, rx - _prevBytesRx);
-        double dTx = Math.Max(0, tx - _prevBytesTx);
-        snap.NetDownKbps = Math.Round((dRx * 8.0 / 1000.0) / dt, 0);
-        snap.NetUpKbps = Math.Round((dTx * 8.0 / 1000.0) / dt, 0);
-        snap.NetPercent = (int)Math.Clamp(Math.Round((snap.NetDownKbps + snap.NetUpKbps) / 1000.0), 0, 100);
-        _prevBytesRx = rx; _prevBytesTx = tx; _prevSampleTime = now;
-
-        // Real-time GPU % / VRAM / Temp via native PDH + built-in AMD ADL / NVIDIA NvAPI
-        _gpu.TriggerRefreshAsync();
-        var gm = _gpu.Latest;
-        snap.GpuPercent = gm.UtilizationPercent;
-        snap.GpuUsedGb = gm.DedicatedUsedGb;
-        snap.GpuTempC = gm.TemperatureC;
-        snap.GpuTempSource = gm.TempSource;
-
-        // Live CPU Temperature & Performance % / Effective Clock / Throttle detection
-        var tp = _thermal.Sample();
-        snap.CpuTempC = tp.CpuTempC.HasValue ? (int)Math.Round(tp.CpuTempC.Value) : null;
-        snap.CpuTempSource = tp.CpuTempSource;
-        snap.CpuPerfPercent = tp.CpuPerfPercent;
-        if (tp.HasPerfCounter)
-            snap.ClockGhz = Math.Round(_baseGhz * (tp.CpuPerfPercent / 100.0), 2);
-
-        int maxTemp = Math.Max(snap.CpuTempC ?? 0, snap.GpuTempC ?? 0);
-        if (tp.HardwareThrottleFlag || maxTemp >= 92 || (snap.CpuPercent >= 80 && tp.HasPerfCounter && tp.CpuPerfPercent < 72))
-        {
-            snap.ThrottleState = "THROTTLE";
-            snap.ThrottleReason = tp.HardwareThrottleFlag
-                ? "ACPI แจ้งเตือนฮาร์ดแวร์กำลังลดความเร็ว (Thermal Throttling)"
-                : maxTemp >= 92
-                    ? $"ความร้อนสูงมาก ({maxTemp}°C) — อาจเกิด Thermal Throttle"
-                    : $"CPU ทำงาน {snap.CpuPercent}% แต่คล็อกลดเหลือ {tp.CpuPerfPercent}% — Power/Thermal Throttle";
-        }
-        else if (maxTemp >= 82)
-        {
-            snap.ThrottleState = "HOT";
-            snap.ThrottleReason = $"อุณหภูมิค่อนข้างสูง ({maxTemp}°C) — แนะนำเช็กพัดลม/ซิลิโคน";
-        }
-        else if (maxTemp >= 70)
-        {
-            snap.ThrottleState = "WARM";
-            snap.ThrottleReason = $"อุ่นปกติ ({maxTemp}°C)";
-        }
-        else
-        {
-            snap.ThrottleState = "OK";
-            snap.ThrottleReason = maxTemp > 0 ? $"เย็นปกติ ({maxTemp}°C)" : "ทำงานปกติ (Perf " + tp.CpuPerfPercent + "%)";
-        }
-
-        // Overall utilization includes real GPU load
-        snap.TotalSystemPercent = (int)Math.Clamp(Math.Round((snap.CpuPercent * 0.42 + snap.RamPercent * 0.36 + snap.GpuPercent * 0.12 + snap.DiskPercent * 0.10) * 0.72), 0, 100);
-
-        // Uptime
-        var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        snap.UptimeText = $"{up.Days}d {up.Hours}h {up.Minutes}m";
-
-        // Top Tasks
-        snap.TopTasks = SampleProcesses();
-
-        // Periodically refresh slower items
-        if ((now - _lastSlowRefresh).TotalSeconds > 15)
-        {
-            _lastSlowRefresh = now;
-            RefreshPowerPlan();
-            RefreshNetworkAdapterName();
-        }
-
+        var snap = SampleInternal(includeProcesses: true);
+        _latest = snap;
         return snap;
+    }
+
+    private TelemetrySnapshot SampleInternal(bool includeProcesses)
+    {
+        lock (_sampleLock)
+        {
+            var snap = new TelemetrySnapshot
+            {
+                CpuName = _cpuName,
+                Threads = Environment.ProcessorCount,
+                ClockGhz = _baseGhz,
+                GpuName = _gpuName,
+                GpuTotalGb = _gpuVramGb,
+                DiskName = _diskName,
+                NetName = _netName,
+                RamSpec = _ramSpec,
+                PowerPlanName = _powerPlan,
+                TimerMs = GetCurrentTimerMs()
+            };
+
+            // CPU %
+            if (GetSystemTimes(out var i, out var k, out var u))
+            {
+                ulong idle = i.ToUInt64(), kernel = k.ToUInt64(), user = u.ToUInt64();
+                ulong dIdle = idle - _prevIdle;
+                ulong dKernel = kernel - _prevKernel;
+                ulong dUser = user - _prevUser;
+                ulong total = dKernel + dUser;
+                if (total > 0)
+                {
+                    double busy = 1.0 - ((double)dIdle / total);
+                    snap.CpuPercent = (int)Math.Clamp(Math.Round(busy * 100.0), 0, 100);
+                }
+                _prevIdle = idle; _prevKernel = kernel; _prevUser = user;
+            }
+
+            // Memory
+            var mem = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+            if (GlobalMemoryStatusEx(ref mem))
+            {
+                snap.RamTotalGb = Math.Round(mem.ullTotalPhys / 1073741824.0, 1);
+                double availGb = mem.ullAvailPhys / 1073741824.0;
+                snap.RamUsedGb = Math.Round(snap.RamTotalGb - availGb, 1);
+                snap.RamFreeMb = (long)(mem.ullAvailPhys / 1048576);
+                snap.RamPercent = (int)mem.dwMemoryLoad;
+            }
+
+            var now = DateTime.UtcNow;
+
+            // Drive free space (cached every 10s to avoid unnecessary disk metadata queries)
+            if ((now - _lastDiskRefresh).TotalSeconds >= 10)
+            {
+                _lastDiskRefresh = now;
+                try
+                {
+                    var sysRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+                    var di = new DriveInfo(sysRoot);
+                    _cachedDriveLetter = sysRoot.TrimEnd('\\');
+                    _cachedDiskFreeGb = Math.Round(di.AvailableFreeSpace / 1073741824.0, 1);
+                    double usedRatio = di.TotalSize > 0 ? 1.0 - (double)di.AvailableFreeSpace / di.TotalSize : 0;
+                    _cachedDiskPercent = (int)Math.Clamp(Math.Round(usedRatio * 100), 0, 100);
+                }
+                catch { }
+            }
+            snap.SystemDriveLetter = _cachedDriveLetter;
+            snap.DiskFreeGb = _cachedDiskFreeGb;
+            snap.DiskPercent = _cachedDiskPercent;
+
+            // Network Kbps
+            var dt = Math.Max(0.2, (now - _prevSampleTime).TotalSeconds);
+            var (rx, tx, _) = GetNetworkTotals();
+            if (_netPrimed)
+            {
+                double dRx = Math.Max(0, rx - _prevBytesRx);
+                double dTx = Math.Max(0, tx - _prevBytesTx);
+                snap.NetDownKbps = Math.Round((dRx * 8.0 / 1000.0) / dt, 0);
+                snap.NetUpKbps = Math.Round((dTx * 8.0 / 1000.0) / dt, 0);
+                snap.NetPercent = (int)Math.Clamp(Math.Round((snap.NetDownKbps + snap.NetUpKbps) / 1000.0), 0, 100);
+            }
+            _netPrimed = true;
+            _prevBytesRx = rx; _prevBytesTx = tx; _prevSampleTime = now;
+
+            // Real-time GPU % / VRAM / Temp via native PDH + built-in AMD ADL / NVIDIA NvAPI
+            _gpu.TriggerRefreshAsync();
+            var gm = _gpu.Latest;
+            snap.GpuPercent = gm.UtilizationPercent;
+            snap.GpuUsedGb = gm.DedicatedUsedGb;
+            snap.GpuTempC = gm.TemperatureC;
+            snap.GpuTempSource = gm.TempSource;
+
+            // Live CPU Temperature & Performance % / Effective Clock / Throttle detection (runs off UI thread)
+            var tp = _thermal.Sample();
+            snap.CpuTempC = tp.CpuTempC.HasValue ? (int)Math.Round(tp.CpuTempC.Value) : null;
+            snap.CpuTempSource = tp.CpuTempSource;
+            snap.CpuPerfPercent = tp.CpuPerfPercent;
+            if (tp.HasPerfCounter)
+                snap.ClockGhz = Math.Round(_baseGhz * (tp.CpuPerfPercent / 100.0), 2);
+
+            int maxTemp = Math.Max(snap.CpuTempC ?? 0, snap.GpuTempC ?? 0);
+            if (tp.HardwareThrottleFlag || maxTemp >= 92 || (snap.CpuPercent >= 80 && tp.HasPerfCounter && tp.CpuPerfPercent < 72))
+            {
+                snap.ThrottleState = "THROTTLE";
+                snap.ThrottleReason = tp.HardwareThrottleFlag
+                    ? "ACPI แจ้งเตือนฮาร์ดแวร์กำลังลดความเร็ว (Thermal Throttling)"
+                    : maxTemp >= 92
+                        ? $"ความร้อนสูงมาก ({maxTemp}°C) — อาจเกิด Thermal Throttle"
+                        : $"CPU ทำงาน {snap.CpuPercent}% แต่คล็อกลดเหลือ {tp.CpuPerfPercent}% — Power/Thermal Throttle";
+            }
+            else if (maxTemp >= 82)
+            {
+                snap.ThrottleState = "HOT";
+                snap.ThrottleReason = $"อุณหภูมิค่อนข้างสูง ({maxTemp}°C) — แนะนำเช็กพัดลม/ซิลิโคน";
+            }
+            else if (maxTemp >= 70)
+            {
+                snap.ThrottleState = "WARM";
+                snap.ThrottleReason = $"อุ่นปกติ ({maxTemp}°C)";
+            }
+            else
+            {
+                snap.ThrottleState = "OK";
+                snap.ThrottleReason = maxTemp > 0 ? $"เย็นปกติ ({maxTemp}°C)" : "ทำงานปกติ (Perf " + tp.CpuPerfPercent + "%)";
+            }
+
+            // Overall utilization includes real GPU load
+            snap.TotalSystemPercent = (int)Math.Clamp(Math.Round((snap.CpuPercent * 0.42 + snap.RamPercent * 0.36 + snap.GpuPercent * 0.12 + snap.DiskPercent * 0.10) * 0.72), 0, 100);
+
+            // Uptime
+            var up = TimeSpan.FromMilliseconds(Environment.TickCount64);
+            snap.UptimeText = $"{up.Days}d {up.Hours}h {up.Minutes}m";
+
+            // Top Tasks: only enumerate all OS processes when Home view needs it and at most every 2s
+            if (includeProcesses && (now - _lastProcSample).TotalSeconds >= 2.0)
+            {
+                _lastProcSample = now;
+                _cachedTopTasks = SampleProcesses();
+            }
+            snap.TopTasks = _cachedTopTasks;
+
+            // Periodically refresh slower items (already on background thread)
+            if ((now - _lastSlowRefresh).TotalSeconds > 20)
+            {
+                _lastSlowRefresh = now;
+                RefreshPowerPlanInternal();
+                RefreshNetworkAdapterName();
+            }
+
+            return snap;
+        }
     }
 
     public void DisposeGpu()

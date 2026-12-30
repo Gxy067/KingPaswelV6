@@ -61,13 +61,15 @@ public sealed class ThermalAndPerfService : IDisposable
     private IntPtr _hpTempCounter = IntPtr.Zero;
     private IntPtr _tempCounter = IntPtr.Zero;
     private IntPtr _throttleCounter = IntPtr.Zero;
+    private bool _pdhInitAttempted;
     private bool _ready;
     private bool _primed;
 
     // Background passive WMI fallback (for MSAcpi / LHM / OHM)
+    private readonly object _wmiLock = new();
     private double? _wmiTempC;
     private string _wmiTempSource = "";
-    private bool _wmiBusy;
+    private int _wmiBusy;
     private DateTime _lastWmiPoll = DateTime.MinValue;
     private readonly CpuHardwareTempService _lhmCpu = new(AppSettingsService.Current.EnableCpuHardwareSensor);
 
@@ -76,6 +78,13 @@ public sealed class ThermalAndPerfService : IDisposable
 
     public ThermalAndPerfService()
     {
+        // PDH initialization is deferred to first background Sample() call for instant startup
+    }
+
+    private void EnsurePdhInitialized()
+    {
+        if (_pdhInitAttempted) return;
+        _pdhInitAttempted = true;
         try
         {
             if (PdhOpenQuery(null, IntPtr.Zero, out _query) != 0) return;
@@ -95,6 +104,7 @@ public sealed class ThermalAndPerfService : IDisposable
 
     public ThermalPerfMetrics Sample()
     {
+        EnsurePdhInitialized();
         var m = new ThermalPerfMetrics();
         if (_ready && _query != IntPtr.Zero)
         {
@@ -160,21 +170,24 @@ public sealed class ThermalAndPerfService : IDisposable
             catch { }
         }
 
-        // Trigger passive WMI poll every 4 seconds (for LibreHardwareMonitor / OpenHardwareMonitor / elevated MSAcpi)
-        if (!_wmiBusy && (DateTime.UtcNow - _lastWmiPoll).TotalSeconds >= 4)
+        // Trigger passive WMI poll every 6 seconds (for LibreHardwareMonitor / OpenHardwareMonitor / elevated MSAcpi)
+        if ((DateTime.UtcNow - _lastWmiPoll).TotalSeconds >= 6 &&
+            Interlocked.CompareExchange(ref _wmiBusy, 1, 0) == 0)
         {
-            _wmiBusy = true;
             _lastWmiPoll = DateTime.UtcNow;
             Task.Run(() =>
             {
                 try
                 {
                     var (wt, ws) = TryReadWmiCpuTemp();
-                    _wmiTempC = wt;
-                    _wmiTempSource = ws;
+                    lock (_wmiLock)
+                    {
+                        _wmiTempC = wt;
+                        _wmiTempSource = ws;
+                    }
                 }
                 catch { }
-                finally { _wmiBusy = false; }
+                finally { Interlocked.Exchange(ref _wmiBusy, 0); }
             });
         }
 
@@ -191,10 +204,17 @@ public sealed class ThermalAndPerfService : IDisposable
         }
 
         // Prefer accurate external LHM/OHM CPU Package sensor if available, else PDH ACPI, else WMI MSAcpi
-        if (_wmiTempC.HasValue && (_wmiTempSource == "LibreHW" || _wmiTempSource == "OpenHW" || !m.CpuTempC.HasValue))
+        double? wmiTemp;
+        string wmiSrc;
+        lock (_wmiLock)
         {
-            m.CpuTempC = _wmiTempC;
-            m.CpuTempSource = _wmiTempSource;
+            wmiTemp = _wmiTempC;
+            wmiSrc = _wmiTempSource;
+        }
+        if (wmiTemp.HasValue && (wmiSrc == "LibreHW" || wmiSrc == "OpenHW" || !m.CpuTempC.HasValue))
+        {
+            m.CpuTempC = wmiTemp;
+            m.CpuTempSource = wmiSrc;
         }
 
         return m;

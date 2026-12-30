@@ -207,13 +207,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
+                        <Border x:Name="BtnHalo" Background="Transparent"
+                                BorderBrush="{DynamicResource AmberBrush}" BorderThickness="2"
+                                CornerRadius="13" Margin="-2" Opacity="0.16" IsHitTestVisible="False"/>
                         <Border x:Name="GlowBd" Background="{TemplateBinding Background}"
                                 BorderBrush="{DynamicResource AmberLightBrush}" BorderThickness="0.8"
-                                CornerRadius="11">
-                            <Border.Effect>
-                                <DropShadowEffect x:Name="BtnGlow" Color="{DynamicResource AmberColor}" BlurRadius="14" ShadowDepth="0" Opacity="0.28"/>
-                            </Border.Effect>
-                        </Border>
+                                CornerRadius="11"/>
                         <Border x:Name="Bd" Background="Transparent" CornerRadius="11" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -222,16 +221,14 @@
                         <EventTrigger RoutedEvent="MouseEnter">
                             <BeginStoryboard>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="BtnGlow" Storyboard.TargetProperty="BlurRadius" To="24" Duration="0:0:0.15"/>
-                                    <DoubleAnimation Storyboard.TargetName="BtnGlow" Storyboard.TargetProperty="Opacity" To="0.58" Duration="0:0:0.15"/>
+                                    <DoubleAnimation Storyboard.TargetName="BtnHalo" Storyboard.TargetProperty="Opacity" To="0.52" Duration="0:0:0.14"/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </EventTrigger>
                         <EventTrigger RoutedEvent="MouseLeave">
                             <BeginStoryboard>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="BtnGlow" Storyboard.TargetProperty="BlurRadius" To="14" Duration="0:0:0.18"/>
-                                    <DoubleAnimation Storyboard.TargetName="BtnGlow" Storyboard.TargetProperty="Opacity" To="0.28" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="BtnHalo" Storyboard.TargetProperty="Opacity" To="0.16" Duration="0:0:0.17"/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </EventTrigger>
@@ -243,6 +240,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="GlowBd" Property="Opacity" Value="0.4"/>
+                            <Setter TargetName="BtnHalo" Property="Opacity" Value="0"/>
                             <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -290,14 +288,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
+                        <Border x:Name="GlassHalo" Background="Transparent"
+                                BorderBrush="{DynamicResource AmberBrush}" BorderThickness="1.5"
+                                CornerRadius="12" Margin="-1.5" Opacity="0" IsHitTestVisible="False"/>
                         <Border x:Name="GlowBd" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10">
-                            <Border.Effect>
-                                <DropShadowEffect x:Name="GlassGlow" Color="{DynamicResource AmberColor}" BlurRadius="0" ShadowDepth="0" Opacity="0"/>
-                            </Border.Effect>
-                        </Border>
+                                CornerRadius="10"/>
                         <Border x:Name="Bd" Background="Transparent" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -306,16 +303,14 @@
                         <EventTrigger RoutedEvent="MouseEnter">
                             <BeginStoryboard>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="GlassGlow" Storyboard.TargetProperty="BlurRadius" To="14" Duration="0:0:0.15"/>
-                                    <DoubleAnimation Storyboard.TargetName="GlassGlow" Storyboard.TargetProperty="Opacity" To="0.30" Duration="0:0:0.15"/>
+                                    <DoubleAnimation Storyboard.TargetName="GlassHalo" Storyboard.TargetProperty="Opacity" To="0.34" Duration="0:0:0.14"/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </EventTrigger>
                         <EventTrigger RoutedEvent="MouseLeave">
                             <BeginStoryboard>
                                 <Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="GlassGlow" Storyboard.TargetProperty="BlurRadius" To="0" Duration="0:0:0.18"/>
-                                    <DoubleAnimation Storyboard.TargetName="GlassGlow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="GlassHalo" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.17"/>
                                 </Storyboard>
                             </BeginStoryboard>
                         </EventTrigger>
@@ -328,6 +323,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="GlowBd" Property="Opacity" Value="0.45"/>
+                            <Setter TargetName="GlassHalo" Property="Opacity" Value="0"/>
                             <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
                         </Trigger>
                     </ControlTemplate.Triggers>

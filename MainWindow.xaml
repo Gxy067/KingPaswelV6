@@ -30,18 +30,18 @@
             <!-- Custom Background Image Layer (below spotlight & content) -->
             <Image x:Name="CustomBgImage" Grid.RowSpan="2" Stretch="UniformToFill"
                    IsHitTestVisible="False" Panel.ZIndex="-2" Visibility="Collapsed"
-                   RenderOptions.BitmapScalingMode="HighQuality">
-                <Image.Effect>
-                    <BlurEffect x:Name="CustomBgBlur" Radius="6"/>
-                </Image.Effect>
-            </Image>
+                   RenderOptions.BitmapScalingMode="Linear"/>
             <Border x:Name="CustomBgScrim" Grid.RowSpan="2" IsHitTestVisible="False"
                     Panel.ZIndex="-1" Background="#7A070709" Visibility="Collapsed"/>
 
-            <!-- Soft Accent Cursor Spotlight (follows mouse cursor across window) -->
+            <!-- Soft Accent Cursor Spotlight (GPU-composited transform, zero layout thrash) -->
             <Canvas Grid.RowSpan="2" IsHitTestVisible="False" Panel.ZIndex="0">
                 <Ellipse x:Name="CursorSpotlight" Width="380" Height="380" Opacity="0"
-                         Fill="{DynamicResource SpotlightBrush}"/>
+                         Fill="{DynamicResource SpotlightBrush}">
+                    <Ellipse.RenderTransform>
+                        <TranslateTransform x:Name="SpotlightTransform" X="-400" Y="-400"/>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
             </Canvas>
 
             <!-- Custom Top Chrome Bar -->
