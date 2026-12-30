@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private readonly DnsService _dns = new();
     private readonly HashSet<int> _fivemAutoAppliedPids = new();
     private UpdateCheckResult? _availableUpdate;
+    private bool _updateOpenReleasesFallback;
     private bool _isUpdating;
     private bool _isQuickBoosting;
     private bool _allowClose;
@@ -199,7 +200,7 @@ public partial class MainWindow : Window
         bool isAdmin = TweakEngine.IsAdministrator();
         UpdateAdminBadgeUI(isAdmin);
 
-        _logView.Add("KingPaswel v3.7.2 initialized", "INFO");
+        _logView.Add("KingPaswel v3.7.3 initialized", "INFO");
         _logView.Add("License #1 - ไม่มีวันหมดอายุ");
 
         Loaded += MainWindow_Loaded;
@@ -272,7 +273,7 @@ public partial class MainWindow : Window
             lines.Add($"{(ok ? "PASS" : "FAIL")} | {name}{(string.IsNullOrEmpty(detail) ? "" : " | " + detail)}");
         }
 
-        lines.Add($"KingPaswel v3.7.2 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        lines.Add($"KingPaswel v3.7.3 Automated Button & Functional Self-Test @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         lines.Add($"OS: {Environment.OSVersion} | Admin: {TweakEngine.IsAdministrator()} | Total Pages: {_pages.Count}");
         lines.Add(new string('-', 72));
 
@@ -382,8 +383,8 @@ public partial class MainWindow : Window
         bool isAdm = TweakEngine.IsAdministrator();
         Check("Admin Elevation Badge [UI State]", TxtElevateHint.Visibility == (isAdm ? Visibility.Collapsed : Visibility.Visible),
             $"IsAdmin={isAdm}, Label={TxtAdminStatus.Text}");
-        bool semverOk = UpdateService.IsNewerVersion("v3.8.0", "3.7.2") && !UpdateService.IsNewerVersion("v3.7.0", "3.7.2") && !UpdateService.IsNewerVersion("3.7.2", "3.7.2");
-        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.8.0 > 3.7.2, v3.7.0 <= 3.7.2");
+        bool semverOk = UpdateService.IsNewerVersion("v3.8.0", "3.7.3") && !UpdateService.IsNewerVersion("v3.7.0", "3.7.3") && !UpdateService.IsNewerVersion("3.7.3", "3.7.3");
+        Check("Auto Updater [SemVer Comparison]", semverOk, "v3.8.0 > 3.7.3, v3.7.0 <= 3.7.3");
 
         // 11. Verify DNS Switcher panel & real Ping test
         Navigate("network");
@@ -1832,24 +1833,43 @@ public partial class MainWindow : Window
         var result = await _updater.CheckLatestAsync();
         BtnUpdate.IsEnabled = true;
 
-        if (result.UpdateAvailable)
+        if (result.Success && result.UpdateAvailable)
         {
             _availableUpdate = result;
+            _updateOpenReleasesFallback = false;
             BtnUpdate.Content = $"UPDATE v{result.LatestVersion}";
             BtnUpdate.Style = (Style)FindResource("PrimaryAmberButton");
-            BtnUpdate.ToolTip = $"{result.Message} — คลิกเพื่อดาวน์โหลด";
-            _logView.Add(result.Message);
+            double mb = result.AssetSizeBytes > 0 ? result.AssetSizeBytes / (1024.0 * 1024.0) : 0;
+            string sizeNote = mb > 0 ? $" ({mb:0.1} MB)" : "";
+            BtnUpdate.ToolTip = $"{result.Message}{sizeNote} — คลิกเพื่อดาวน์โหลดและอัปเดตอัตโนมัติ";
+            _logView.Add(result.Message, "INFO");
+            return;
         }
-        else
+
+        _availableUpdate = null;
+
+        if (result.Success)
         {
-            _availableUpdate = null;
+            _updateOpenReleasesFallback = false;
+            BtnUpdate.Style = (Style)FindResource("DarkGlassButton");
             BtnUpdate.Content = "UP TO DATE";
+            BtnUpdate.ToolTip = result.Message;
             if (!silentIfUpToDate)
             {
-                _logView.Add(result.Message);
+                _logView.Add(result.Message, "OK");
                 await Task.Delay(2500);
             }
             BtnUpdate.Content = "CHECK UPDATE";
+        }
+        else
+        {
+            // Honest error state — never falsely display "UP TO DATE" when GitHub API returns 404/403/timeout
+            _updateOpenReleasesFallback = true;
+            BtnUpdate.Style = (Style)FindResource("DarkGlassButton");
+            BtnUpdate.Content = "OPEN RELEASES";
+            BtnUpdate.ToolTip = result.Message;
+            if (!silentIfUpToDate)
+                _logView.Add(result.Message, "SKIP");
         }
     }
 
@@ -1858,9 +1878,28 @@ public partial class MainWindow : Window
         _sound.PlayClick();
         if (_isUpdating) return;
 
+        // If last check couldn't reach API (e.g. private repo 404 / rate limit), open GitHub Releases in browser
+        if (_updateOpenReleasesFallback && _availableUpdate == null)
+        {
+            _updateOpenReleasesFallback = false;
+            UpdateService.OpenUrl(UpdateService.ReleasesPageUrl);
+            _logView.Add($"เปิดหน้า Releases บนเบราว์เซอร์: {UpdateService.ReleasesPageUrl}", "INFO");
+            BtnUpdate.Content = "CHECK UPDATE";
+            BtnUpdate.ToolTip = "ตรวจสอบอัปเดตจาก GitHub Releases";
+            return;
+        }
+
         if (_availableUpdate == null)
         {
             await CheckForUpdatesAsync(silentIfUpToDate: false);
+            return;
+        }
+
+        var upd = _availableUpdate;
+        if (string.IsNullOrWhiteSpace(upd.AssetUrl))
+        {
+            UpdateService.OpenUrl(upd.ReleaseUrl);
+            _logView.Add($"เปิดหน้า Release: {upd.ReleaseUrl}", "INFO");
             return;
         }
 
@@ -1868,27 +1907,49 @@ public partial class MainWindow : Window
         BtnUpdate.IsEnabled = false;
         try
         {
-            if (!string.IsNullOrWhiteSpace(_availableUpdate.AssetUrl))
+            double mb = upd.AssetSizeBytes > 0 ? upd.AssetSizeBytes / (1024.0 * 1024.0) : 0;
+            _logView.Add($"กำลังดาวน์โหลด {upd.AssetName}{(mb > 0 ? $" ({mb:0.1} MB)" : "")}...", "INFO");
+            var prog = new Progress<int>(pct => BtnUpdate.Content = $"DL {pct}%");
+            string? path = await _updater.DownloadUpdateAsync(upd, prog);
+            if (path != null)
             {
-                _logView.Add($"กำลังดาวน์โหลด {_availableUpdate.AssetName}...");
-                var prog = new Progress<int>(pct => BtnUpdate.Content = $"DL {pct}%");
-                string? path = await _updater.DownloadUpdateAsync(_availableUpdate, prog);
-                if (path != null)
+                _logView.Add($"ดาวน์โหลดและตรวจสอบไฟล์เสร็จสิ้น: {path}", "OK");
+                BtnUpdate.Content = "RESTARTING...";
+
+                var ans = MessageBox.Show(
+                    $"ดาวน์โหลด KingPaswel v{upd.LatestVersion} เสร็จเรียบร้อยแล้ว!\nต้องการปิดโปรแกรมเพื่อแทนที่ไฟล์เดิมและเปิดเวอร์ชันใหม่ทันทีหรือไม่?",
+                    "พร้อมอัปเดต KingPaswel",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (ans == MessageBoxResult.Yes)
                 {
-                    _logView.Add($"ดาวน์โหลดเสร็จสิ้น: {path}");
-                    UpdateService.LaunchInstallerOrOpenPage(path, _availableUpdate.ReleaseUrl);
-                    BtnUpdate.Content = "LAUNCHED";
+                    if (UpdateService.LaunchSelfUpdateAndRestart(path, upd.ReleaseUrl))
+                    {
+                        _allowClose = true;
+                        Close();
+                        return;
+                    }
+                }
+                else
+                {
+                    _logView.Add($"ผู้ใช้เลื่อนการรีสตาร์ต — ไฟล์ใหม่พร้อมอยู่ที่ {path}", "INFO");
+                    BtnUpdate.Content = $"UPDATE v{upd.LatestVersion}";
                     return;
                 }
             }
-            UpdateService.LaunchInstallerOrOpenPage(null, _availableUpdate.ReleaseUrl);
-            _logView.Add($"เปิดหน้า Release: {_availableUpdate.ReleaseUrl}");
+
+            UpdateService.OpenUrl(upd.ReleaseUrl);
+            _logView.Add($"เปิดหน้า Release: {upd.ReleaseUrl}", "INFO");
+            BtnUpdate.Content = "OPEN RELEASES";
         }
         catch (Exception ex)
         {
-            _logView.Add($"ดาวน์โหลดอัปเดตไม่สำเร็จ: {ex.Message}");
-            try { UpdateService.LaunchInstallerOrOpenPage(null, _availableUpdate.ReleaseUrl); } catch { }
+            _logView.Add($"ดาวน์โหลดอัปเดตไม่สำเร็จ: {ex.Message}", "FAIL");
+            UpdateService.OpenUrl(upd.ReleaseUrl);
+            _updateOpenReleasesFallback = true;
             BtnUpdate.Content = "OPEN RELEASES";
+            BtnUpdate.ToolTip = $"ดาวน์โหลดไม่สำเร็จ: {ex.Message} — คลิกเพื่อเปิดหน้า Releases";
         }
         finally
         {
